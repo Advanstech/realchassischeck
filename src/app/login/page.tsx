@@ -1,24 +1,13 @@
 import type { Metadata } from 'next';
-import { AuthFlow } from '@/components/auth/auth-flow';
-import { SiteFooter } from '@/components/site-footer';
-import { SiteHeader } from '@/components/site-header';
-import { safeNextPath } from '@/lib/auth';
+import { LoginView } from './login-view';
 
-export const metadata: Metadata = { title: 'Sign in' };
+export const metadata: Metadata = {
+  title: { absolute: 'Log in or create an account — Real Chassis Check' },
+  description:
+    'Sign in securely to Real Chassis Check with a one-time code sent to your phone or email.',
+  robots: { index: false, follow: false },
+};
 
-export default async function LoginPage({
-  searchParams,
-}: {
-  readonly searchParams: Promise<{ next?: string }>;
-}) {
-  const { next } = await searchParams;
-  return (
-    <div className="min-h-screen bg-bg-subtle">
-      <SiteHeader />
-      <main id="main">
-        <AuthFlow mode="login" next={safeNextPath(next)} />
-      </main>
-      <SiteFooter />
-    </div>
-  );
+export default function LoginPage() {
+  return <LoginView />;
 }

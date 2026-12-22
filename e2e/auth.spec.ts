@@ -1,117 +1,135 @@
-import { mkdir } from 'node:fs/promises';
-import path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
+import { ACCOUNT, apiError, capture, expectNoOverflow, json } from './helpers';
 
-const evidence = path.join(process.cwd(), '..', 'docs', 'evidence', 'm1');
-const run = Date.now();
+const POST_REQUEST = /\/api\/v1\/auth\/otp\/request$/;
+const POST_VERIFY = /\/api\/v1\/auth\/otp\/verify$/;
+const AUTH_ME = /\/api\/v1\/auth\/me$/;
+const POST_REFRESH = /\/api\/v1\/auth\/refresh$/;
+const POST_LOGOUT = /\/api\/v1\/auth\/logout$/;
 
-async function expectNoOverflow(page: Page) {
-  const overflow = await page.evaluate(
-    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
-  );
-  expect(overflow).toBe(0);
+function session(overrides: Record<string, unknown> = {}) {
+  return {
+    user: { ...ACCOUNT, ...overrides, isNew: false },
+    accessExpiresAt: '2026-12-22T13:00:00.000Z',
+    refreshExpiresAt: '2027-01-21T13:00:00.000Z',
+  };
 }
 
-async function readMockCode(page: Page): Promise<string> {
-  const box = page.getByTestId('mock-code');
-  await expect(box).toBeVisible();
-  const code = await box.getAttribute('data-code');
-  expect(code).toMatch(/^\d{6}$/);
-  return code ?? '';
-}
-
-test.beforeAll(async () => {
-  await mkdir(evidence, { recursive: true });
-});
-
-test.beforeEach(async ({ page }, testInfo) => {
-  const testOctet = (testInfo.line % 200) + 1;
-  const runOctet = (Math.floor(run / 1000) % 200) + 1;
-  await page.context().setExtraHTTPHeaders({
-    'x-forwarded-for': `10.${testOctet}.${runOctet}.${(run % 200) + 1}`,
+async function mockAuth(page: Page) {
+  let account: Record<string, unknown> = { ...ACCOUNT };
+  await page.route(POST_REQUEST, (route) => {
+    const body = route.request().postDataJSON() as { channel: 'sms' | 'email'; contact: string };
+    return json(route, {
+      channel: body.channel,
+      contactHint: body.channel === 'email' ? 'a***@example.com' : '+233 •• ••• 0000',
+      expiresInSeconds: 300,
+      resendAfterSeconds: 30,
+      attemptsAllowed: 5,
+      devCode: '123456',
+    });
   });
-});
+  await page.route(POST_VERIFY, (route) => {
+    const body = route.request().postDataJSON() as { channel: 'sms' | 'email'; code: string };
+    if (body.code !== '123456') {
+      return apiError(route, 401, 'That code is not correct. Please check it and try again.', 'OTP_INVALID');
+    }
+    return json(route, session(body.channel === 'sms' ? { phone: '+233200000000' } : {}));
+  });
+  await page.route(AUTH_ME, (route) => {
+    if (route.request().method() === 'PATCH') {
+      const body = route.request().postDataJSON() as { name?: string; intent?: string };
+      account = { ...account, ...body };
+      return json(route, account);
+    }
+    return json(route, account);
+  });
+  await page.route(POST_LOGOUT, (route) => route.fulfill({ status: 204, body: '' }));
+}
 
-test('register creates an account, shows it in the header and signs out everywhere', async ({ page }) => {
+test('wrong code, then email sign-in, profile save and sign out', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
-  const email = `rcc.register.${run}@example.com`;
-  await page.goto('/register');
-
-  await expect(page.getByRole('heading', { name: 'Create your account', level: 1 })).toBeVisible();
-  await expectNoOverflow(page);
-  await page.screenshot({ path: path.join(evidence, 'register-desktop.png') });
-
-  await page.getByRole('button', { name: 'Email', exact: true }).click();
-  await page.getByLabel('Email address').fill(email);
-  await page.getByRole('button', { name: 'Send code' }).click();
-
-  const code = await readMockCode(page);
-  await expect(page.getByRole('button', { name: /Resend in/ })).toBeDisabled();
-  await page.getByLabel('Six-digit code').fill(code);
-  await page.getByRole('button', { name: 'Verify and continue' }).click();
-
-  await expect(page).toHaveURL(/\/account$/);
-  await expect(page.getByRole('heading', { name: 'Your account', level: 1 })).toBeVisible();
-  await expect(page.getByText(email, { exact: true })).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Your account' }).first()).toBeVisible();
-  await expectNoOverflow(page);
-  await page.screenshot({ path: path.join(evidence, 'account-desktop.png') });
-
-  await page.getByRole('button', { name: 'Sign out of all devices' }).click();
-  await expect(page).toHaveURL(/\/$/);
-  await expect(page.getByRole('link', { name: 'Sign in' }).first()).toBeVisible();
-});
-
-test('login rejects a wrong code then signs in with SMS', async ({ page }) => {
-  await page.setViewportSize({ width: 1280, height: 900 });
-  const phone = `024${String(run % 10_000_000).padStart(7, '0')}`;
+  await mockAuth(page);
   await page.goto('/login');
 
-  await expect(page.getByRole('heading', { name: 'Welcome back', level: 1 })).toBeVisible();
-  await page.getByLabel('Ghana mobile number').fill(phone);
-  await page.getByRole('button', { name: 'Send code' }).click();
+  await expect(page.getByRole('heading', { name: 'One secure sign-in. A clearer view.' })).toBeVisible();
+  await page.getByRole('button', { name: 'Email', exact: true }).click();
+  await page.getByLabel('Email address').fill('ama@example.com');
+  await page.getByRole('button', { name: 'Send my secure code' }).click();
 
-  const code = await readMockCode(page);
-  const wrong = code === '000000' ? '111111' : '000000';
-  await page.getByLabel('Six-digit code').fill(wrong);
-  await page.getByRole('button', { name: 'Verify and continue' }).click();
-  await expect(page.getByRole('alert').filter({ hasText: /not correct/ })).toBeVisible();
+  await expect(page.getByTestId('mock-code')).toContainText('123456');
+  await expect(page.getByRole('heading', { name: 'Enter your six-digit code' })).toBeVisible();
+  await capture(page, 'login-otp-desktop');
 
-  await page.getByLabel('Six-digit code').fill(code);
+  await page.getByLabel('One-time code').fill('000000');
   await page.getByRole('button', { name: 'Verify and continue' }).click();
+  await expect(page.locator('.form-error')).toHaveText(
+    'That code is not correct. Please check it and try again.',
+  );
+
+  await page.getByRole('button', { name: 'Use this code' }).click();
+  await expect(page.getByLabel('One-time code')).toHaveValue('123456');
+  await page.getByRole('button', { name: 'Verify and continue' }).click();
+
   await expect(page).toHaveURL(/\/account$/);
-  await expect(page.getByText(`+233${phone.slice(1)}`, { exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Hello, Ama.', level: 1 })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'My account' })).toBeVisible();
+  await expectNoOverflow(page);
+  await capture(page, 'account-desktop');
+
+  await page.getByLabel('Full name').fill('Ama Mensah');
+  await page.getByLabel('How will you use Real Chassis Check?').selectOption('BUSINESS');
+  await page.getByRole('button', { name: 'Save profile' }).click();
+  await expect(page.getByRole('status')).toContainText('Profile saved.');
+  await expect(page.getByRole('heading', { name: 'Hello, Ama Mensah.', level: 1 })).toBeVisible();
 
   await page.getByRole('button', { name: 'Sign out', exact: true }).click();
   await expect(page).toHaveURL(/\/$/);
-  await expect(page.getByRole('link', { name: 'Sign in' }).first()).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Log in' }).first()).toBeVisible();
 });
 
-test('mobile auth screens fit 360px and the menu reaches sign-in', async ({ page }) => {
+test('SMS sign-in fits 360 px and the mobile menu opens on the login page', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 800 });
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  const email = `rcc.mobile.${run}@example.com`;
-  await page.goto('/register');
+  await mockAuth(page);
+  await page.goto('/login');
 
-  await expect(page.getByRole('heading', { name: 'Create your account', level: 1 })).toBeVisible();
   await expectNoOverflow(page);
-  await page.screenshot({ path: path.join(evidence, 'register-360.png'), fullPage: true });
+  await capture(page, 'login-360');
 
-  await page.getByRole('button', { name: 'Check a car' }).click();
-  const menu = page.getByRole('dialog', { name: 'Real Chassis Check' });
-  await expect(menu.getByRole('link', { name: 'Sign in' })).toBeVisible();
-  await expect(menu.getByRole('link', { name: 'Create account' })).toBeVisible();
-  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Open navigation' }).click();
+  await expect(page.getByRole('link', { name: 'For businesses' })).toBeVisible();
+  await page.getByRole('button', { name: 'Close navigation' }).click();
 
-  await page.getByRole('button', { name: 'Email', exact: true }).click();
-  await page.getByLabel('Email address').fill(email);
-  await page.getByRole('button', { name: 'Send code' }).click();
-  await readMockCode(page);
+  await expect(page.getByRole('button', { name: 'SMS', exact: true })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await page.getByLabel('Phone number').fill('+233 20 000 0000');
+  await page.getByRole('button', { name: 'Send my secure code' }).click();
+  await expect(page.getByTestId('mock-code')).toContainText('Development code: 123456');
   await page.getByRole('button', { name: 'Use this code' }).click();
   await page.getByRole('button', { name: 'Verify and continue' }).click();
 
   await expect(page).toHaveURL(/\/account$/);
-  await expect(page.getByRole('heading', { name: 'Your account', level: 1 })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Hello, Ama.', level: 1 })).toBeVisible();
   await expectNoOverflow(page);
-  await page.screenshot({ path: path.join(evidence, 'account-360.png'), fullPage: true });
+  await capture(page, 'account-360');
+});
+
+test('account page prompts signed-out visitors to log in', async ({ page }) => {
+  await page.route(AUTH_ME, (route) =>
+    apiError(route, 401, 'You need to sign in to continue.', 'UNAUTHENTICATED'),
+  );
+  await page.route(POST_REFRESH, (route) =>
+    apiError(route, 401, 'Your session has expired.', 'UNAUTHENTICATED'),
+  );
+
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.goto('/account');
+  await expect(
+    page.getByRole('heading', { name: 'Sign in to open your account.', level: 1 }),
+  ).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Log in or create an account' })).toBeVisible();
+  await expectNoOverflow(page);
+  await capture(page, 'account-signed-out-360');
 });

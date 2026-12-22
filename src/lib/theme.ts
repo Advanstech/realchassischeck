@@ -1,19 +1,33 @@
-export type ThemeMode = 'system' | 'light' | 'dark';
-export type ResolvedTheme = 'light' | 'dark';
+export type Theme = 'light' | 'dark';
 
-export const THEME_STORAGE_KEY = 'rcc-theme';
+export const THEME_STORAGE_KEY = 'realchassischeck-theme';
 
-export function resolveTheme(mode: ThemeMode, prefersDark: boolean): ResolvedTheme {
-  if (mode === 'system') return prefersDark ? 'dark' : 'light';
-  return mode;
+export function readTheme(): Theme {
+  try {
+    return localStorage.getItem(THEME_STORAGE_KEY) === 'dark' ? 'dark' : 'light';
+  } catch {
+    return 'light';
+  }
 }
 
-export function isThemeMode(value: unknown): value is ThemeMode {
-  return value === 'system' || value === 'light' || value === 'dark';
+const THEME_EVENT = 'rcc-theme-change';
+
+export function saveTheme(theme: Theme) {
+  try {
+    localStorage.setItem(THEME_STORAGE_KEY, theme);
+  } catch {
+    /* The switch still works when storage is unavailable. */
+  }
+  window.dispatchEvent(new Event(THEME_EVENT));
+}
+
+export function subscribeTheme(onChange: () => void): () => void {
+  window.addEventListener(THEME_EVENT, onChange);
+  return () => window.removeEventListener(THEME_EVENT, onChange);
 }
 
 /**
  * Runs before first paint so the stored choice never flashes.
  * Kept as a string because it must be inline and synchronous.
  */
-export const THEME_BOOT_SCRIPT = `(function(){try{var s=localStorage.getItem('${THEME_STORAGE_KEY}');var m=s==='light'||s==='dark'||s==='system'?s:'system';var d=m==='dark'||(m==='system'&&window.matchMedia('(prefers-color-scheme: dark)').matches);var r=document.documentElement;r.dataset.theme=d?'dark':'light';r.style.colorScheme=d?'dark':'light';}catch(e){}})();`;
+export const THEME_BOOT_SCRIPT = `(function(){try{var d=localStorage.getItem('${THEME_STORAGE_KEY}')==='dark';var r=document.documentElement;r.classList.toggle('dark',d);r.style.colorScheme=d?'dark':'light';}catch(e){}})();`;

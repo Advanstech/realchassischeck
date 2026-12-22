@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 24">
+  <title>Ghana flag</title>
+  <path fill="#ce1126" d="M0 0h36v8H0z" />
+  <path fill="#fcd116" d="M0 8h36v8H0z" />
+  <path fill="#006b3f" d="M0 16h36v8H0z" />
+  <path
+    fill="#000"
+    d="m18 7.4 1.17 3.6h3.79l-3.07 2.23 1.18 3.6L18 14.6l-3.07 2.23 1.18-3.6-3.07-2.23h3.79z"
+  />
+</svg>

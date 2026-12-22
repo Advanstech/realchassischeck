@@ -3,7 +3,6 @@
 import { RefreshCw, WifiOff } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useEffect, useRef, useState } from 'react';
-import { Button } from '@/components/ui/button';
 
 export function PwaLifecycle() {
   const t = useTranslations('pwa');
@@ -66,15 +65,20 @@ export function PwaLifecycle() {
 
   if (waiting) {
     return (
-      <div className="fixed inset-x-4 bottom-4 z-50 mx-auto flex max-w-[30rem] flex-col gap-3 rounded-xl border border-hairline bg-surface p-4 text-text shadow-e3 sm:flex-row sm:items-center">
-        <RefreshCw className="size-5 shrink-0 text-brand" aria-hidden="true" />
+      <div className="fixed inset-x-4 bottom-4 z-50 mx-auto flex max-w-[30rem] flex-col gap-3 rounded-[10px] border border-border bg-card p-4 text-foreground shadow-[var(--soft-shadow)] sm:flex-row sm:items-center">
+        <RefreshCw className="size-5 shrink-0 text-[var(--brand-red)]" aria-hidden="true" />
         <div className="min-w-0 flex-1" role="status" aria-live="polite">
-          <p className="text-small font-semibold">{t('updateTitle')}</p>
-          <p className="mt-0.5 text-caption text-text-muted">{t('updateBody')}</p>
+          <p className="text-sm font-semibold">{t('updateTitle')}</p>
+          <p className="mt-0.5 text-xs text-muted-foreground">{t('updateBody')}</p>
         </div>
-        <Button size="sm" variant="secondary" loading={applying} onClick={applyUpdate}>
+        <button
+          type="button"
+          className="button small navy"
+          disabled={applying}
+          onClick={applyUpdate}
+        >
           {t('refresh')}
-        </Button>
+        </button>
       </div>
     );
   }
@@ -83,10 +87,10 @@ export function PwaLifecycle() {
     return (
       <div
         role="status"
-        className="fixed inset-x-4 bottom-4 z-50 mx-auto flex max-w-[30rem] items-center gap-3 rounded-xl border border-hairline bg-surface px-4 py-3 text-text shadow-e3"
+        className="fixed inset-x-4 bottom-4 z-50 mx-auto flex max-w-[30rem] items-center gap-3 rounded-[10px] border border-border bg-card px-4 py-3 text-foreground shadow-[var(--soft-shadow)]"
       >
-        <WifiOff className="size-5 shrink-0 text-warning" aria-hidden="true" />
-        <p className="text-small">{t('offline')}</p>
+        <WifiOff className="size-5 shrink-0 text-[var(--brand-red)]" aria-hidden="true" />
+        <p className="text-sm">{t('offline')}</p>
       </div>
     );
   }

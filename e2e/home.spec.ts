@@ -1,117 +1,252 @@
-import { mkdir } from 'node:fs/promises';
-import path from 'node:path';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test } from '@playwright/test';
+import { capture, expectNoOverflow } from './helpers';
 
-const evidence = path.join(process.cwd(), '..', 'docs', 'evidence', 'm1');
-
-async function expectNoOverflow(page: Page) {
-  const overflow = await page.evaluate(
-    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
-  );
-  expect(overflow).toBe(0);
-}
-
-test.beforeAll(async () => {
-  await mkdir(evidence, { recursive: true });
-});
-
-test('desktop navigation, hero and scroll story', async ({ page }) => {
+test('desktop landing page tells the whole story and remembers the theme', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto('/');
 
+  await expect(page.getByTestId('app-ready')).toBeAttached();
   const title = page.getByRole('heading', { level: 1 });
-  await expect(title).toHaveText('Check any car before you pay.');
-  const lineHeights = await title.locator('span').evaluateAll((lines) =>
-    lines.map((line) => line.getBoundingClientRect().height),
-  );
-  expect(lineHeights).toHaveLength(2);
-  expect(lineHeights.every((height) => height < 75)).toBe(true);
+  await expect(title).toContainText('Every vehicle');
+  await expect(title).toContainText('has a story.');
+  await expect(title).toContainText('Know yours.');
+  await expect(page.getByLabel('Vehicle identification number')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Check VIN' })).toBeVisible();
 
-  const navigation = await page.getByRole('navigation', { name: 'Primary' }).boundingBox();
-  expect(navigation).not.toBeNull();
-  expect(Math.abs((navigation?.x ?? 0) + (navigation?.width ?? 0) / 2 - 720)).toBeLessThan(2);
+  for (const heading of [
+    'What’s behind the wheel?',
+    'A little check. A big difference.',
+    'Cross-border vehicles. Clearer decisions.',
+    'Good questions. Straight answers.',
+    'Know the history. Move forward with confidence.',
+  ]) {
+    await expect(page.getByRole('heading', { name: heading, exact: true })).toBeVisible();
+  }
+
+  await expect(page.getByText('VIN lookup. Vehicle history. Peace of mind.')).toBeVisible();
+  await expect(page.getByText('Full-report checkout is not yet available.')).toBeVisible();
+  await page.evaluate(async () => {
+    const step = window.innerHeight * 0.6;
+    for (let y = 0; y < document.body.scrollHeight; y += step) {
+      window.scrollTo(0, y);
+      await new Promise((resolve) => setTimeout(resolve, 200));
+    }
+    window.scrollTo(0, 0);
+  });
+  await expect(page.locator('.reveal:not(.revealed)')).toHaveCount(0);
   await expectNoOverflow(page);
-  await page.screenshot({ path: path.join(evidence, 'home-desktop.png') });
+  await capture(page, 'home-desktop');
 
-  const heroBox = await title.boundingBox();
-  await page.evaluate(() => window.scrollTo({ top: 420, behavior: 'instant' }));
-  await page.waitForTimeout(350);
-  const pinnedBox = await title.boundingBox();
-  expect(heroBox).not.toBeNull();
-  expect(pinnedBox).not.toBeNull();
-  expect(Math.abs((pinnedBox?.y ?? 0) - (heroBox?.y ?? 0))).toBeLessThan(4);
-  await page.screenshot({ path: path.join(evidence, 'hero-pinned-desktop.png') });
-  await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
-  await page.waitForTimeout(250);
+  await page.getByRole('button', { name: 'Switch to night theme' }).click();
+  await expect(page.locator('html')).toHaveClass(/\bdark\b/);
+  await expect(page.getByRole('button', { name: 'Switch to day theme' })).toBeVisible();
+  await capture(page, 'home-desktop-dark');
 
-  const trust = page.getByRole('heading', { name: 'Trust should be easy to see.' });
-  await trust.scrollIntoViewIfNeeded();
-  await expect(trust).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Named sources. Dated records.' })).toBeVisible();
-  await page.waitForTimeout(650);
-  await page.screenshot({ path: path.join(evidence, 'trust-reveal-desktop.png') });
-
-  const track = page.getByTestId('how-track');
-  const bounds = await track.evaluate((element) => ({
-    top: element.getBoundingClientRect().top + window.scrollY,
-    height: element.getBoundingClientRect().height,
-  }));
-  const scrollToStep = async (progress: number) => {
-    await page.evaluate(
-      ({ top, height, progress: stepProgress }) => {
-        const stickyDistance = Math.max(0, height - window.innerHeight);
-        window.scrollTo({ top: top + stickyDistance * stepProgress });
-      },
-      { ...bounds, progress },
-    );
-    await page.waitForTimeout(800);
-  };
-
-  await scrollToStep(0.02);
-  await page.screenshot({ path: path.join(evidence, 'how-vin-desktop.png') });
-  await scrollToStep(0.52);
-  await expect(page.getByRole('heading', { name: 'See the free preview first', exact: true }).last()).toBeAttached();
-  await page.screenshot({ path: path.join(evidence, 'how-preview-desktop.png') });
-  await scrollToStep(0.88);
-  await page.screenshot({ path: path.join(evidence, 'how-report-desktop.png') });
-
-  await page.getByRole('contentinfo').scrollIntoViewIfNeeded();
-  await expect(page.getByTestId('footer-watermark')).toBeVisible();
-  await expect(page.getByText('Built for the moment before money moves.')).toBeVisible();
-  await page.screenshot({ path: path.join(evidence, 'footer-desktop.png') });
-  await expectNoOverflow(page);
+  await page.reload();
+  await expect(page.locator('html')).toHaveClass(/\bdark\b/);
+  await expect(page.getByRole('button', { name: 'Switch to day theme' })).toBeVisible();
+  await page.getByRole('button', { name: 'Switch to day theme' }).click();
+  await expect(page.locator('html')).not.toHaveClass(/\bdark\b/);
 });
 
-test('mobile home, VIN help and every journey step', async ({ page }) => {
+test('better decisions strip reveals with layered icons and honors reduced motion', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 700 });
+  await page.goto('/');
+
+  const strip = page.locator('.audience-reveal');
+  await strip.scrollIntoViewIfNeeded();
+  await expect(strip).toHaveClass(/\brevealed\b/);
+  await expect(strip.locator('.container > span')).toHaveCSS('opacity', '1');
+
+  const items = strip.locator('.container > div');
+  await expect(items).toHaveCount(4);
+  await expect(items.first()).toHaveCSS('opacity', '1');
+  const firstIcon = items.first().locator('svg');
+  await expect(firstIcon).toHaveAttribute('aria-hidden', 'true');
+  await expect(firstIcon).toHaveCSS('position', 'absolute');
+  await expect(firstIcon).toHaveCSS('opacity', '0.12');
+  await expect(items.nth(0)).toHaveCSS('animation-name', 'audience-cycle-0');
+  await expect(items.nth(3)).toHaveCSS('animation-name', 'audience-cycle-3');
+  await expect(items.nth(0)).toHaveCSS('animation-duration', '10s');
+  await expect(items.nth(0)).toHaveCSS('animation-iteration-count', 'infinite');
+
+  const order = await page.evaluate(() => {
+    const itemsInStrip = [...document.querySelectorAll('.audience-reveal [data-audience]')];
+    const animations = itemsInStrip.map((item) => {
+      const animation = item.getAnimations()[0];
+      if (!animation) throw new Error('Audience animation is missing');
+      return animation;
+    });
+    const sample = (cycleTime: number): [number, number, number, number] => {
+      animations.forEach((animation) => {
+        animation.pause();
+        animation.currentTime = 2600 + cycleTime;
+      });
+      return itemsInStrip.map((item) => Number(getComputedStyle(item).opacity)) as [
+        number,
+        number,
+        number,
+        number,
+      ];
+    };
+    return {
+      exit: sample(6200),
+      hidden: sample(8000),
+      enter: sample(8500),
+      loopEnd: sample(10000),
+    };
+  });
+  expect(order.exit[0]).toBeLessThan(0.01);
+  expect(order.exit[1]).toBeGreaterThan(order.exit[0]);
+  expect(order.exit[2]).toBeGreaterThan(order.exit[1]);
+  expect(order.exit[3]).toBeGreaterThan(order.exit[2]);
+  expect(Math.max(...order.hidden)).toBeLessThan(0.01);
+  expect(order.enter[0]).toBeLessThan(0.01);
+  expect(order.enter[1]).toBeLessThan(0.01);
+  expect(order.enter[2]).toBeGreaterThan(order.enter[1]);
+  expect(order.enter[3]).toBeGreaterThan(order.enter[2]);
+  expect(Math.min(...order.loopEnd)).toBeGreaterThan(0.99);
+  await expectNoOverflow(page);
+
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.reload();
+  const reducedItem = page.locator('.audience-reveal .container > div').first();
+  await expect(reducedItem).toHaveCSS('opacity', '1');
+  await expect(reducedItem).toHaveCSS('transform', 'none');
+});
+
+test('mobile home at 360 px: VIN entry, help dialog, menu and sample report', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 800 });
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/');
 
-  const mobileTitle = page.getByRole('heading', { level: 1 });
-  await expect(mobileTitle).toHaveText('Check any car before you pay.');
-  const mobileLineHeights = await mobileTitle.locator('span').evaluateAll((lines) =>
-    lines.map((line) => line.getBoundingClientRect().height),
-  );
-  expect(mobileLineHeights).toHaveLength(2);
-  expect(mobileLineHeights.every((height) => height < 50)).toBe(true);
-  await expect(page.getByLabel('VIN or chassis number')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Check free' })).toBeVisible();
-  for (const heading of ['Enter the 17-character VIN', 'See the free preview first', 'Pay once, read the whole report']) {
-    await expect(page.getByRole('heading', { name: heading, exact: true })).toBeVisible();
-  }
-  await expect(page.getByText('Built for the moment before money moves.')).toBeVisible();
+  await expect(page.getByTestId('app-ready')).toBeAttached();
   await expectNoOverflow(page);
-  await page.screenshot({ path: path.join(evidence, 'home-360.png'), fullPage: true });
+  await capture(page, 'home-360');
 
-  const helpTrigger = page.getByRole('button', { name: 'Where is my VIN?' });
-  await helpTrigger.click();
-  const help = page.getByRole('dialog', { name: 'Where is my VIN?' });
-  await expect(help).toBeVisible();
-  for (const location of ['Base of the windscreen', 'Driver’s door post', 'Engine bay', 'Registration document']) {
-    await expect(help.getByRole('heading', { name: location })).toBeVisible();
-  }
-  await page.screenshot({ path: path.join(evidence, 'vin-help-360.png'), fullPage: true });
+  const vin = page.getByLabel('Vehicle identification number');
+  await vin.fill('1hgcm 82633-a004352');
+  await expect(vin).toHaveValue('1HG-CM8263-3A-004352');
+  await expect(page.locator('#vin-counter')).toHaveText('17/17');
+  await expect(page.locator('#vin-counter')).toHaveAttribute('data-complete', 'true');
+
+  await page.getByRole('button', { name: 'Where can I find my VIN?' }).click();
+  const dialog = page.getByRole('dialog', { name: '17 characters. One unique story.' });
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByText('Dashboard, near the bottom of the windscreen')).toBeVisible();
+  await expect(dialog.getByText('Inside the driver’s door frame')).toBeVisible();
+  await expect(dialog.getByText('Vehicle registration or insurance documents')).toBeVisible();
+  await capture(page, 'vin-help-360');
   await page.keyboard.press('Escape');
-  await expect(help).toHaveCount(0);
-  await expect(helpTrigger).toBeFocused();
+  await expect(dialog).toHaveCount(0);
+
+  await page.getByRole('button', { name: 'Open navigation' }).click();
+  await expect(page.getByRole('link', { name: 'How it works' })).toBeVisible();
+  await page.getByRole('button', { name: 'Close navigation' }).click();
+  await expect(page.getByRole('link', { name: 'How it works' })).toBeHidden();
+
+  await page.getByRole('link', { name: /View a sample/ }).click();
+  await expect(page).toHaveURL(/\/sample-report$/);
+  await expect(
+    page.getByRole('heading', { name: 'See how a vehicle story comes together.', level: 1 }),
+  ).toBeVisible();
+  await expect(page.getByText('1HGCM82633A004352')).toBeVisible();
+  await expectNoOverflow(page);
+  await capture(page, 'sample-report-360');
+});
+
+test('VIN entry adds hyphens live and backspace skips generated separators', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.goto('/');
+  const vin = page.getByLabel('Vehicle identification number');
+
+  await vin.click();
+  await vin.pressSequentially('1hgcm 82633-a004352');
+  await expect(vin).toHaveValue('1HG-CM8263-3A-004352');
+  await expect(page.locator('#vin-counter')).toHaveText('17/17');
+  await capture(page, 'vin-formatted-360', false);
+
+  await vin.fill('1HGCM');
+  await expect(vin).toHaveValue('1HG-CM');
+  await vin.evaluate((input) => (input as HTMLInputElement).setSelectionRange(4, 4));
+  await page.keyboard.press('Backspace');
+  await expect(vin).toHaveValue('1HC-M');
+
+  await vin.fill('1HGCM8');
+  await expect(vin).toHaveValue('1HG-CM8');
+  await vin.evaluate((input) => (input as HTMLInputElement).setSelectionRange(3, 3));
+  await page.keyboard.press('Delete');
+  await expect(vin).toHaveValue('1HG-M8');
+});
+
+test('focusing a clipped VIN card glides it into view and adapts to keyboard height', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 360, height: 520 });
+  await page.goto('/');
+  await expect(page.getByTestId('app-ready')).toBeAttached();
+  await page.evaluate(() =>
+    document.querySelector<HTMLInputElement>('#vin')?.focus({ preventScroll: true }),
+  );
+  await page.waitForTimeout(800);
+
+  const visibleCard = () =>
+    page.evaluate(() => {
+      const card = document.querySelector<HTMLElement>('.vin-card')?.getBoundingClientRect();
+      if (!card) throw new Error('VIN card is missing');
+      const visualViewport = window.visualViewport;
+      const headerBottom =
+        document.querySelector<HTMLElement>('.site-header')?.getBoundingClientRect().bottom ?? 0;
+      return {
+        scrollY: window.scrollY,
+        top: card.top,
+        bottom: card.bottom,
+        headerBottom,
+        viewTop: visualViewport?.offsetTop ?? 0,
+        viewBottom:
+          (visualViewport?.offsetTop ?? 0) + (visualViewport?.height ?? window.innerHeight),
+      };
+    });
+
+  const first = await visibleCard();
+  expect(first.scrollY).toBeGreaterThan(0);
+  expect(first.top).toBeGreaterThanOrEqual(Math.max(first.viewTop, first.headerBottom) + 10);
+  expect(first.bottom).toBeLessThanOrEqual(first.viewBottom - 10);
+
+  await page.setViewportSize({ width: 360, height: 360 });
+  await page.waitForTimeout(800);
+  const shrunk = await visibleCard();
+  expect(shrunk.scrollY).toBeGreaterThan(first.scrollY);
+  expect(shrunk.top).toBeGreaterThanOrEqual(Math.max(shrunk.viewTop, shrunk.headerBottom) + 10);
+  expect(shrunk.bottom).toBeLessThanOrEqual(shrunk.viewBottom - 10);
+  await capture(page, 'vin-focus-360', false);
+});
+
+test('VIN focus does not move a fully visible desktop card', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.goto('/');
+  await expect(page.getByTestId('app-ready')).toBeAttached();
+  await page.evaluate(() =>
+    document.querySelector<HTMLInputElement>('#vin')?.focus({ preventScroll: true }),
+  );
+  await page.waitForTimeout(400);
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
+});
+
+test('company, offline and not-found pages render inside the shell', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.goto('/company');
+  await expect(page.getByRole('heading', { name: 'Presbec Ghana Limited', level: 1 })).toBeVisible();
+  await expectNoOverflow(page);
+  await capture(page, 'company-360');
+
+  await page.goto('/offline');
+  await expect(page.getByRole('heading', { name: 'You’re offline.', level: 1 })).toBeVisible();
+  await expectNoOverflow(page);
+  await capture(page, 'offline-360');
+
+  await page.goto('/this-route-does-not-exist');
+  await expect(page.getByRole('heading', { name: 'Page not found', level: 1 })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Go home' })).toBeVisible();
+  await expectNoOverflow(page);
 });

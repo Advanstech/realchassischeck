@@ -1,27 +1,19 @@
-import { ClosingCta } from '@/components/home/closing-cta';
-import { Faq } from '@/components/home/faq';
-import { Hero } from '@/components/home/hero';
-import { HowItWorks } from '@/components/home/how-it-works';
-import { InsideReport } from '@/components/home/inside-report';
-import { Pricing } from '@/components/home/pricing';
-import { TrustStrip } from '@/components/home/trust-strip';
-import { SiteFooter } from '@/components/site-footer';
-import { SiteHeader } from '@/components/site-header';
+import type { Metadata } from 'next';
+import { HomeView } from './home-view';
 
-export default function HomePage() {
-  return (
-    <div className="min-h-screen bg-surface">
-      <SiteHeader />
-      <main id="main">
-        <Hero />
-        <TrustStrip />
-        <HowItWorks />
-        <InsideReport />
-        <Pricing />
-        <Faq />
-        <ClosingCta />
-      </main>
-      <SiteFooter />
-    </div>
-  );
+export const metadata: Metadata = {
+  title: { absolute: 'Real Chassis Check — Know the history. Drive with confidence.' },
+  description:
+    'Run a live VIN check and explore vehicle history reports for individuals, dealers and import businesses.',
+  openGraph: {
+    title: 'Real Chassis Check — Every vehicle has a story.',
+    description:
+      'Know what is behind the wheel with VIN checks and detailed vehicle history dossiers.',
+    type: 'website',
+  },
+  twitter: { card: 'summary_large_image' },
+};
+
+export default function Page() {
+  return <HomeView />;
 }

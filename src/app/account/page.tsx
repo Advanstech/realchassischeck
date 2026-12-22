@@ -1,18 +1,12 @@
 import type { Metadata } from 'next';
-import { AccountView } from '@/components/auth/account-view';
-import { SiteFooter } from '@/components/site-footer';
-import { SiteHeader } from '@/components/site-header';
+import { AccountView } from './account-view';
 
-export const metadata: Metadata = { title: 'Your account' };
+export const metadata: Metadata = {
+  title: { absolute: 'My account — Real Chassis Check' },
+  description: 'Manage your Real Chassis Check buyer profile and account security.',
+  robots: { index: false, follow: false },
+};
 
 export default function AccountPage() {
-  return (
-    <div className="min-h-screen">
-      <SiteHeader />
-      <main id="main">
-        <AccountView />
-      </main>
-      <SiteFooter />
-    </div>
-  );
+  return <AccountView />;
 }

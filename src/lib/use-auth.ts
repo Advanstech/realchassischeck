@@ -13,7 +13,7 @@ export const AUTH_QUERY_KEY = ['auth', 'session'] as const;
  * visitor is signed out, not stuck in a retry loop. The API clears dead cookies
  * on a failed rotation.
  */
-async function loadSession(signal: AbortSignal): Promise<AuthAccount | null> {
+export async function loadSession(signal: AbortSignal): Promise<AuthAccount | null> {
   if (!hasSessionHint()) return null;
   try {
     return await fetchMe(signal);

@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 700 360" role="img" aria-labelledby="title">
+  <title id="title">Silver sport utility vehicle</title>
+  <defs>
+    <linearGradient id="body" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f8fafc"/>
+      <stop offset=".48" stop-color="#cbd5e1"/>
+      <stop offset="1" stop-color="#8291a3"/>
+    </linearGradient>
+    <linearGradient id="glass" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#688099"/>
+      <stop offset="1" stop-color="#172f49"/>
+    </linearGradient>
+  </defs>
+  <ellipse cx="350" cy="305" rx="280" ry="25" fill="#021F42" opacity=".12"/>
+  <path d="M91 237l23-73c8-25 27-40 52-46l62-15h207c38 0 62 13 87 42l61 71 34 18c15 8 23 23 23 39v23H65v-25c0-16 10-29 26-34z" fill="url(#body)" stroke="#718096" stroke-width="3"/>
+  <path d="M169 129l69-14h190c27 0 46 9 66 32l35 41H132l37-59z" fill="url(#glass)"/>
+  <path d="M277 115v73M431 116l-5 72" stroke="#b8c4d0" stroke-width="7"/>
+  <path d="M79 235h530M300 197v91M472 199v88" stroke="#8a99aa" stroke-width="2" opacity=".8"/>
+  <path d="M85 224h66l-13 27H75zM548 222h58l16 25h-66z" fill="#f7fbff" stroke="#9aabb9" stroke-width="2"/>
+  <path d="M318 211h34M489 211h34" stroke="#536477" stroke-width="6" stroke-linecap="round"/>
+  <path d="M245 268h190" stroke="#42536a" stroke-width="9" stroke-linecap="round"/>
+  <g>
+    <circle cx="184" cy="284" r="52" fill="#162334"/>
+    <circle cx="184" cy="284" r="30" fill="#9aa8b6" stroke="#e4eaf0" stroke-width="5"/>
+    <circle cx="184" cy="284" r="9" fill="#405168"/>
+    <circle cx="514" cy="284" r="52" fill="#162334"/>
+    <circle cx="514" cy="284" r="30" fill="#9aa8b6" stroke="#e4eaf0" stroke-width="5"/>
+    <circle cx="514" cy="284" r="9" fill="#405168"/>
+  </g>
+  <path d="M136 165c99-34 260-43 389 8" fill="none" stroke="#fff" stroke-width="5" opacity=".55"/>
+</svg>

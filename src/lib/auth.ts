@@ -1,5 +1,5 @@
 import createClient from 'openapi-fetch';
-import { requestError } from './api';
+import { ApiRequestError, requestError } from './api';
 import type { components, paths } from './generated/api';
 
 /**
@@ -22,6 +22,8 @@ export function hasSessionHint(): boolean {
 
 export type AuthAccount = components['schemas']['AccountProfileDto'];
 export type AuthSession = components['schemas']['AuthSessionDto'];
+export type AuthChannel = components['schemas']['OtpRequestDto']['channel'];
+export type AccountIntent = NonNullable<components['schemas']['AccountUpdateDto']['intent']>;
 export type AccountUpdateInput = components['schemas']['AccountUpdateDto'];
 export type OtpChallenge = components['schemas']['OtpRequestResponseDto'];
 export type OtpRequestInput = components['schemas']['OtpRequestDto'];
@@ -72,6 +74,17 @@ export async function fetchMe(signal?: AbortSignal): Promise<AuthAccount> {
   });
   if (error !== undefined || !data) throw requestError(response, error);
   return data;
+}
+
+/** Fetches the profile, rotating an expired access session once before giving up. */
+export async function fetchMeWithRefresh(signal?: AbortSignal): Promise<AuthAccount> {
+  try {
+    return await fetchMe(signal);
+  } catch (error) {
+    if (!(error instanceof ApiRequestError) || error.status !== 401) throw error;
+    await refreshSession(signal);
+    return fetchMe(signal);
+  }
 }
 
 /** Rotates the refresh token; the API clears the cookies when the family is dead. */

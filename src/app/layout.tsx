@@ -1,6 +1,6 @@
 import type { Metadata, Viewport } from 'next';
 import type { ReactNode } from 'react';
-import localFont from 'next/font/local';
+import { DM_Sans } from 'next/font/google';
 import { NextIntlClientProvider } from 'next-intl';
 import { getMessages, getTranslations } from 'next-intl/server';
 import { Providers } from '@/components/providers';
@@ -8,12 +8,11 @@ import { PwaLifecycle } from '@/components/pwa/pwa-lifecycle';
 import { THEME_BOOT_SCRIPT } from '@/lib/theme';
 import './globals.css';
 
-// Self-hosted variable Inter, subset to the RCC Latin UI character set (21.0 KB).
-const inter = localFont({
-  src: '../styles/inter-rcc-optimized.woff2',
-  variable: '--font-inter',
+// Variable DM Sans; weights 450–750 used by the design resolve from the same file.
+const dmSans = DM_Sans({
+  subsets: ['latin'],
+  variable: '--font-dm-sans',
   display: 'swap',
-  weight: '100 900',
 });
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -48,13 +47,13 @@ export default async function RootLayout({ children }: { readonly children: Reac
   const messages = await getMessages();
   const nav = await getTranslations('nav');
   return (
-    <html lang="en" className={inter.variable} suppressHydrationWarning>
+    <html lang="en" className={dmSans.variable} suppressHydrationWarning>
       <body>
         {/* Resolves the stored appearance before first paint, so there is no flash. */}
         <script dangerouslySetInnerHTML={{ __html: THEME_BOOT_SCRIPT }} />
         <a
           href="#main"
-          className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded-md focus:bg-surface focus:px-4 focus:py-2 focus:font-semibold focus:text-brand focus:shadow-e2"
+          className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded-md focus:bg-card focus:px-4 focus:py-2 focus:font-semibold focus:text-foreground focus:shadow-[var(--soft-shadow)]"
         >
           {nav('skip')}
         </a>

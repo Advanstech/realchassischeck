@@ -5,6 +5,7 @@ import type { components, paths } from './generated/api';
 const client = createClient<paths>();
 
 export type PreviewPayload = components['schemas']['PreviewDto'];
+export type PreviewStatus = PreviewPayload['status'];
 export type CreateLookupInput = components['schemas']['CreateLookupDto'];
 
 export interface ApiErrorBody {
@@ -65,6 +66,12 @@ export async function getPreview(publicId: string, signal?: AbortSignal): Promis
   });
   if (error !== undefined || !data) throw requestError(response, error);
   return data;
+}
+
+/** Turns a thrown API or network error into a sentence a buyer can act on. */
+export function friendlyError(error: unknown, fallback: string): string {
+  if (error instanceof ApiRequestError) return error.message;
+  return fallback;
 }
 
 export async function createLead(

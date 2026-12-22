@@ -1,251 +1,364 @@
 'use client';
 
-import { AlertTriangle, ArrowLeft, CheckCircle2, ExternalLink, FileSearch, ShieldCheck } from 'lucide-react';
+import { useMutation } from '@tanstack/react-query';
+import {
+  AlertTriangle,
+  ArrowLeft,
+  ArrowRight,
+  CheckCircle2,
+  ExternalLink,
+  FileSearch,
+  ShieldCheck,
+} from 'lucide-react';
 import Link from 'next/link';
-import { useTranslations } from 'next-intl';
-import { useState } from 'react';
-import { Button } from '@/components/ui/button';
-import { Banner, Chip, Eyebrow, type Tone } from '@/components/ui/primitives';
-import type { PreviewPayload } from '@/lib/api';
-import { cn } from '@/lib/cn';
+import { useState, type FormEvent } from 'react';
+import { AnansiCompanion } from '@/components/anansi-companion';
+import { CountryName } from '@/components/country-name';
+import { createLead, friendlyError, type PreviewPayload, type PreviewStatus } from '@/lib/api';
 import { formatMoney, formatPreviewExpiry } from '@/lib/lookup-utils';
-import { CoverageList } from './coverage-list';
-import { LeadForm } from './lead-form';
-import { RecordChips } from './record-chips';
 
-const CHIP_TONE: Record<PreviewPayload['status'], Tone> = {
-  records_found: 'success',
-  no_records: 'info',
-  europe_referral: 'info',
-  japan_not_covered: 'warning',
-  provider_unavailable: 'warning',
-  provider_error: 'danger',
+const statusCopy: Record<PreviewStatus, { title: string; body: string; chip: string }> = {
+  records_found: {
+    title: 'We found available vehicle records.',
+    body: 'Review the decoded identity, source coverage and record counts below. Counts are not a substitute for reading the detailed records.',
+    chip: 'Records available',
+  },
+  no_records: {
+    title: 'No records were found in the checked sources.',
+    body: 'This does not prove that the vehicle has a clean history. Review the free official tools and consider an independent inspection.',
+    chip: 'No records found',
+  },
+  europe_referral: {
+    title: 'This vehicle needs a European source.',
+    body: 'The connected provider does not cover this source yet. Register your interest and we can follow up when coverage is available.',
+    chip: 'European source required',
+  },
+  japan_not_covered: {
+    title: 'Japanese history coverage is not connected yet.',
+    body: 'We cannot provide a complete history for this source. Register your interest without paying for an unavailable report.',
+    chip: 'Source not covered',
+  },
+  provider_unavailable: {
+    title: 'The vehicle data provider is temporarily unavailable.',
+    body: 'No payment has been taken. Try a new check later or return when the provider is available.',
+    chip: 'Provider unavailable',
+  },
+  provider_error: {
+    title: 'The provider could not complete this check.',
+    body: 'No payment has been taken. You can return to the VIN check and try again.',
+    chip: 'Check incomplete',
+  },
 };
 
-export function PreviewView({ preview }: { readonly preview: PreviewPayload }) {
-  const t = useTranslations('preview');
-  const [vehicleConfirmed, setVehicleConfirmed] = useState(false);
-  const showLead = preview.status === 'japan_not_covered' || preview.status === 'europe_referral';
-  const sourceWanted = preview.status === 'europe_referral' ? 'europe' : 'japan';
-  // M2 owns payment activation; it must not bypass this M1 confirmation gate.
-  const checkoutEnabled = false;
-  const includes = t.raw('includes') as ReadonlyArray<string>;
-  const money = formatMoney(preview.price.amount, preview.price.currency);
-  const isRecordsFound = preview.status === 'records_found';
-  const StatusIcon = isRecordsFound ? CheckCircle2 : preview.status === 'provider_error' ? AlertTriangle : FileSearch;
+const recordLabels = [
+  ['accidents', 'Accident & damage'],
+  ['theft', 'Theft records'],
+  ['title_brands', 'Title brands'],
+  ['sales', 'Sales listings'],
+  ['recalls', 'Recalls'],
+  ['service', 'Service records'],
+] as const;
 
-  const priceCard = (
-    <article className="panel-raised p-6">
-      <p className="text-eyebrow font-semibold uppercase text-text-subtle">{t('buyTitle')}</p>
-      <p className="num mt-3 text-display font-extrabold text-brand">{money}</p>
-      <p className="mt-1 text-small text-text-muted">{t('buyNote')}</p>
-      <Button
-        variant="primary"
-        size="lg"
-        className="mt-5 w-full"
-        disabled={!vehicleConfirmed || !checkoutEnabled}
-        aria-describedby="checkout-note"
-      >
-        {t('buyCta')}
-      </Button>
-      <p id="checkout-note" className="mt-2 text-caption text-text-subtle">
-        {t('checkoutNote')}
-      </p>
-      <div className="my-5 hairline-x" />
-      <h2 className="text-small font-bold text-brand">{t('includesTitle')}</h2>
-      <ul className="mt-3 flex flex-col gap-2">
-        {includes.map((item) => (
-          <li key={item} className="flex gap-2 text-small text-text">
-            <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-success" aria-hidden="true" />
-            {item}
-          </li>
-        ))}
-      </ul>
-    </article>
-  );
+function LeadForm({ sourceWanted, vin }: { readonly sourceWanted: string; readonly vin: string }) {
+  const [contact, setContact] = useState('');
+  const [idempotencyKey] = useState(() => crypto.randomUUID());
+  const lead = useMutation({
+    mutationFn: () => createLead({ contact, sourceWanted, vin }, idempotencyKey),
+  });
+
+  function submit(event: FormEvent) {
+    event.preventDefault();
+    lead.mutate();
+  }
+
+  if (lead.isSuccess) {
+    return (
+      <div className="success-message" role="status">
+        <strong>Thanks — your interest is registered.</strong>
+        <p>We’ll use your contact only to follow up on this source.</p>
+      </div>
+    );
+  }
 
   return (
-    <div className="pb-28 lg:pb-0">
-      <section className="hero-canvas hero-grid relative isolate overflow-hidden text-on-inverse">
-        <div className="mx-auto w-full max-w-[1400px] px-4 pb-10 pt-3 sm:px-6 sm:pb-14 lg:px-8">
-          <Link
-            href="/"
-            className="inline-flex min-h-11 items-center gap-2 rounded-sm text-small font-semibold text-navy-100 no-underline transition-colors duration-150 hover:text-white"
-          >
-            <ArrowLeft className="size-4" aria-hidden="true" /> {t('back')}
+    <form className="stack-form" onSubmit={submit}>
+      <label htmlFor={`lead-${sourceWanted}`}>Email address or phone number</label>
+      <input
+        id={`lead-${sourceWanted}`}
+        className="field-input"
+        value={contact}
+        onChange={(event) => setContact(event.target.value)}
+        minLength={5}
+        maxLength={160}
+        required
+        disabled={lead.isPending}
+        autoComplete="off"
+      />
+      {lead.error ? (
+        <p role="alert" className="form-error">
+          {friendlyError(
+            lead.error,
+            'We could not save your request. Check your connection and try again.',
+          )}
+        </p>
+      ) : null}
+      <button type="submit" className="button navy" disabled={lead.isPending}>
+        {lead.isPending ? 'Registering…' : 'Notify me about this source'}
+      </button>
+    </form>
+  );
+}
+
+export function PreviewView({ preview }: { readonly preview: PreviewPayload }) {
+  const copy = statusCopy[preview.status];
+  const recordsFound = preview.status === 'records_found';
+  const showLead = preview.status === 'europe_referral' || preview.status === 'japan_not_covered';
+  const sourceWanted = preview.status === 'europe_referral' ? 'europe' : 'japan';
+  const StatusIcon =
+    preview.status === 'provider_error' ? AlertTriangle : recordsFound ? CheckCircle2 : FileSearch;
+  const anansiNote = preview.decode
+    ? `${preview.decode.year} ${preview.decode.make} ${preview.decode.model}. Build country: ${preview.decode.buildCountry}. ${
+        recordsFound
+          ? `${preview.totalRecords} ${preview.totalRecords === 1 ? 'record' : 'records'} returned by the checked sources.`
+          : `${copy.chip}.`
+      }`
+    : `${copy.chip}. Review the source coverage below.`;
+
+  return (
+    <main className="inner-page" id="main">
+      <section className="page-hero">
+        <div className="container">
+          <Link href="/" className="back-link">
+            <ArrowLeft size={16} /> Start another check
           </Link>
-
-          <div className="mt-6 grid items-end gap-8 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,0.75fr)] lg:gap-12">
+          <div className="page-hero-grid">
             <div>
-              <Eyebrow tone="inverse">{t('eyebrow')}</Eyebrow>
-              <h1 className="mt-4 text-h1 font-extrabold text-balance">{t(`status.${preview.status}.title`)}</h1>
-              <p className="mt-3 max-w-[64ch] text-body text-on-inverse-muted">{t(`status.${preview.status}.body`)}</p>
-              <div className="mt-5">
-                <Chip tone={CHIP_TONE[preview.status]}>
-                  <StatusIcon className="size-3.5" aria-hidden="true" />
-                  {t(`status.${preview.status}.chip`)}
-                </Chip>
-              </div>
+              <div className="eyebrow inverse">LIVE FREE VEHICLE PREVIEW</div>
+              <h1>{copy.title}</h1>
+              <p>{copy.body}</p>
+              <span className={`status-chip status-${preview.status}`}>
+                <StatusIcon size={15} />
+                {copy.chip}
+              </span>
             </div>
-
-            <div className="rounded-sheet border border-white/10 bg-white/5 p-5 backdrop-blur-sm sm:p-6">
-              <p className="text-eyebrow font-semibold uppercase text-navy-300">{t('youChecked')}</p>
-              <div className="mt-2 flex flex-wrap items-center gap-2.5">
-                <p className="vin text-h3 font-semibold text-on-inverse">
-                  {preview.displayIdentifier.replace(/\s+/g, '')}
-                </p>
-                {preview.decode ? (
-                  <Chip tone="inverse">
-                    <CheckCircle2 className="size-3.5" aria-hidden="true" />
-                    {t('decoded')}
-                  </Chip>
-                ) : null}
-              </div>
+            <div className="checked-vehicle">
+              <span>YOU CHECKED</span>
+              <strong className="vin-value">{preview.displayIdentifier.replace(/\s+/g, '')}</strong>
               {preview.decode ? (
-                <p className="mt-3 text-h2 font-extrabold text-balance">
+                <h2>
                   {preview.decode.year} {preview.decode.make} {preview.decode.model}
+                </h2>
+              ) : null}
+              {preview.decode ? (
+                <p>
+                  <CountryName country={preview.decode.buildCountry} />
+                  {preview.decode.body ? ` · ${preview.decode.body}` : ''}
                 </p>
               ) : null}
             </div>
           </div>
+          <AnansiCompanion note={anansiNote} />
         </div>
       </section>
 
-      <div className="mx-auto w-full max-w-[1400px] px-4 py-8 sm:px-6 sm:py-10 lg:px-8">
-        <div
-          className={cn(
-            'grid items-start gap-6 lg:gap-8',
-            isRecordsFound && 'lg:grid-cols-[minmax(0,1.55fr)_minmax(320px,0.85fr)]',
-          )}
-        >
-          <div className="flex min-w-0 flex-col gap-6">
-            {preview.decode || preview.hint ? (
-              <section aria-labelledby="vehicle-title" className="panel-raised p-5 sm:p-6">
-                <h2 id="vehicle-title" className="text-h3 font-bold text-brand">
-                  {t('detailsTitle')}
-                </h2>
-                {preview.hint ? (
-                  <Banner tone="warning" title={t('checkVin')} className="mt-4">
-                    {preview.hint}
-                  </Banner>
-                ) : null}
+      <div
+        className={recordsFound ? 'container preview-layout' : 'container preview-layout single'}
+      >
+        <div className="preview-main">
+          {preview.hint ? (
+            <div className="warning-message">
+              <AlertTriangle size={20} />
+              <div>
+                <strong>Check the VIN</strong>
+                <p>{preview.hint}</p>
+              </div>
+            </div>
+          ) : null}
 
+          {preview.decode || preview.origin ? (
+            <section className="content-card" aria-labelledby="vehicle-details">
+              <div className="card-heading">
+                <div>
+                  <span className="eyebrow">VEHICLE IDENTITY</span>
+                  <h2 id="vehicle-details">Free vehicle details</h2>
+                </div>
+                <ShieldCheck size={25} />
+              </div>
+              <dl className="details-grid">
                 {preview.decode ? (
-                  <dl className="mt-4 grid grid-cols-2 gap-x-6 gap-y-3 border-t border-hairline pt-4 text-small sm:grid-cols-4">
+                  <>
                     <div>
-                      <dt className="text-caption text-text-subtle">{t('labels.built')}</dt>
-                      <dd className="font-semibold text-text">{preview.decode.buildCountry}</dd>
+                      <dt>Make</dt>
+                      <dd>{preview.decode.make}</dd>
                     </div>
-                    {preview.decode.body ? (
-                      <div>
-                        <dt className="text-caption text-text-subtle">{t('labels.body')}</dt>
-                        <dd className="font-semibold text-text">{preview.decode.body}</dd>
-                      </div>
-                    ) : null}
-                    {preview.decode.engine ? (
-                      <div>
-                        <dt className="text-caption text-text-subtle">{t('labels.engine')}</dt>
-                        <dd className="font-semibold text-text">{preview.decode.engine}</dd>
-                      </div>
-                    ) : null}
-                    {preview.decode.trim ? (
-                      <div>
-                        <dt className="text-caption text-text-subtle">{t('labels.trim')}</dt>
-                        <dd className="font-semibold text-text">{preview.decode.trim}</dd>
-                      </div>
-                    ) : null}
-                  </dl>
+                    <div>
+                      <dt>Model</dt>
+                      <dd>{preview.decode.model}</dd>
+                    </div>
+                    <div>
+                      <dt>Model year</dt>
+                      <dd>{preview.decode.year}</dd>
+                    </div>
+                    <div>
+                      <dt>Build country</dt>
+                      <dd>
+                        <CountryName country={preview.decode.buildCountry} />
+                      </dd>
+                    </div>
+                  </>
                 ) : null}
-
-                {preview.originOverridden ? <p className="mt-4 text-small text-info-ink">{t('originNote')}</p> : null}
-
-                {isRecordsFound ? (
-                  <div className="mt-5 border-t border-hairline pt-5">
-                    <p id="vehicle-confirmation-hint" className="text-caption text-text-muted">
-                      {t('confirmHint')}
-                    </p>
-                    <label className="mt-3 flex min-h-11 cursor-pointer items-center gap-3 font-semibold text-text">
-                      <input
-                        type="checkbox"
-                        className="size-5 min-h-5 shrink-0 accent-brand"
-                        checked={vehicleConfirmed}
-                        onChange={(event) => setVehicleConfirmed(event.target.checked)}
-                        aria-describedby="vehicle-confirmation-hint"
-                      />
-                      {t('confirm')}
-                    </label>
+                {preview.decode?.trim ? (
+                  <div>
+                    <dt>Trim</dt>
+                    <dd>{preview.decode.trim}</dd>
                   </div>
                 ) : null}
-              </section>
-            ) : null}
+                {preview.decode?.body ? (
+                  <div>
+                    <dt>Body</dt>
+                    <dd>{preview.decode.body}</dd>
+                  </div>
+                ) : null}
+                {preview.decode?.engine ? (
+                  <div>
+                    <dt>Engine</dt>
+                    <dd>{preview.decode.engine}</dd>
+                  </div>
+                ) : null}
+                {preview.origin ? (
+                  <div>
+                    <dt>Manufacturer</dt>
+                    <dd>{preview.origin.manufacturer}</dd>
+                  </div>
+                ) : null}
+              </dl>
+              {preview.originOverridden ? (
+                <p className="card-note">
+                  The origin was resolved using the shipping information you supplied.
+                </p>
+              ) : null}
+            </section>
+          ) : null}
 
-            {isRecordsFound ? <RecordChips counts={preview.counts} /> : null}
+          {recordsFound ? (
+            <section className="content-card" aria-labelledby="record-summary">
+              <div className="card-heading">
+                <div>
+                  <span className="eyebrow">AVAILABLE RECORDS</span>
+                  <h2 id="record-summary">
+                    {preview.totalRecords} records across the checked sources
+                  </h2>
+                </div>
+              </div>
+              <div className="record-grid">
+                {recordLabels.map(([key, label]) => (
+                  <div key={key}>
+                    <strong>{preview.counts[key] ?? 0}</strong>
+                    <span>{label}</span>
+                  </div>
+                ))}
+              </div>
+            </section>
+          ) : null}
 
-            {preview.status === 'no_records' ? (
-              <section className="panel-raised p-5 sm:p-6" aria-labelledby="free-tools-title">
-                <h2 id="free-tools-title" className="text-h3 font-bold text-brand">
-                  {t('freeToolsTitle')}
-                </h2>
-                <ul className="mt-3 flex flex-col gap-4">
-                  {preview.freeTools.map((tool) => (
-                    <li key={tool.url}>
-                      <a
-                        href={tool.url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex min-h-11 items-center gap-2 font-semibold"
-                      >
-                        {tool.name}
-                        <ExternalLink className="size-4" aria-hidden="true" />
-                      </a>
-                      <p className="text-small text-text-muted">{tool.note}</p>
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            ) : null}
+          {preview.status === 'no_records' && preview.freeTools.length > 0 ? (
+            <section className="content-card" aria-labelledby="free-tools">
+              <span className="eyebrow">KEEP INVESTIGATING</span>
+              <h2 id="free-tools">Free official tools</h2>
+              <ul className="tools-list">
+                {preview.freeTools.map((tool) => (
+                  <li key={tool.url}>
+                    <a href={tool.url} target="_blank" rel="noopener noreferrer">
+                      {tool.name}
+                      <ExternalLink size={15} />
+                    </a>
+                    <p>{tool.note}</p>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ) : null}
 
-            {showLead ? (
-              <section className="panel-raised p-5 sm:p-6" aria-labelledby="lead-title">
-                <h2 id="lead-title" className="text-h3 font-bold text-brand">
-                  {t('leadTitle')}
-                </h2>
-                <p className="mt-2 text-small text-text-muted">{t('leadNote')}</p>
-                <LeadForm sourceWanted={sourceWanted} vin={preview.identifier} />
-              </section>
-            ) : null}
+          {showLead ? (
+            <section className="content-card" aria-labelledby="source-interest">
+              <span className="eyebrow">HELP US CLOSE THE GAP</span>
+              <h2 id="source-interest">Register interest in this source</h2>
+              <p className="section-copy">
+                No payment is required. We’ll only follow up about this coverage request.
+              </p>
+              <LeadForm sourceWanted={sourceWanted} vin={preview.identifier} />
+            </section>
+          ) : null}
 
-            <CoverageList sources={preview.coverage} />
-
-            {preview.gsaNotice ? (
-              <Banner tone="warning" title={t('gsaTitle')}>
-                {preview.gsaNotice}
-              </Banner>
-            ) : null}
-
-            <div className="flex items-start gap-2 text-caption text-text-subtle">
-              <ShieldCheck className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-              <p>{t('expiry', { date: formatPreviewExpiry(preview.expiresAt) })}</p>
+          <section className="content-card" aria-labelledby="coverage-title">
+            <span className="eyebrow">SOURCE COVERAGE</span>
+            <h2 id="coverage-title">What we checked</h2>
+            <div className="coverage-list">
+              {preview.coverage.map((source) => (
+                <div key={`${source.name}-${source.country}`}>
+                  <span>
+                    <strong>{source.name}</strong>
+                    <small>
+                      <CountryName country={source.country} />
+                    </small>
+                  </span>
+                  <span className={`coverage-status ${source.status}`}>
+                    {source.status.replaceAll('_', ' ')}
+                    {source.records !== undefined ? ` · ${source.records}` : ''}
+                  </span>
+                </div>
+              ))}
             </div>
-          </div>
+          </section>
 
-          {isRecordsFound ? <aside className="hidden lg:sticky lg:top-24 lg:block">{priceCard}</aside> : null}
+          {preview.gsaNotice ? (
+            <div className="warning-message">
+              <AlertTriangle size={20} />
+              <div>
+                <strong>Import information</strong>
+                <p>{preview.gsaNotice}</p>
+              </div>
+            </div>
+          ) : null}
+          <p className="expiry-note">
+            <ShieldCheck size={15} /> This preview link expires{' '}
+            {formatPreviewExpiry(preview.expiresAt)}.
+          </p>
         </div>
+
+        {recordsFound ? (
+          <aside className="price-card">
+            <span className="eyebrow">DETAILED VEHICLE REPORT</span>
+            <strong className="price">
+              {formatMoney(preview.price.amount, preview.price.currency)}
+            </strong>
+            <p>See the records behind the summary before making your decision.</p>
+            <ul>
+              {preview.reportIncludes.map((item) => (
+                <li key={item}>
+                  <CheckCircle2 size={16} />
+                  {item}
+                </li>
+              ))}
+            </ul>
+            <button
+              type="button"
+              className="button red"
+              disabled
+              aria-describedby="checkout-status"
+            >
+              Checkout not yet available
+            </button>
+            <p id="checkout-status" className="checkout-note">
+              The API does not expose payments yet. No payment has been taken.
+            </p>
+          </aside>
+        ) : (
+          <Link href="/" className="button navy preview-retry">
+            Try another VIN <ArrowRight size={16} />
+          </Link>
+        )}
       </div>
-
-      {isRecordsFound ? (
-        <div className="fixed inset-x-0 bottom-0 z-20 border-t border-hairline bg-surface/95 p-3 backdrop-blur lg:hidden">
-          <div className="mx-auto flex max-w-[1400px] items-center gap-4">
-            <div className="shrink-0">
-              <p className="text-caption text-text-subtle">{t('priceLabel')}</p>
-              <p className="num text-h3 font-extrabold text-brand">{money}</p>
-            </div>
-            <Button variant="primary" className="flex-1" disabled={!vehicleConfirmed || !checkoutEnabled}>
-              {t('buyCta')}
-            </Button>
-          </div>
-        </div>
-      ) : null}
-    </div>
+    </main>
   );
 }
