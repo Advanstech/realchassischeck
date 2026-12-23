@@ -38,7 +38,9 @@ test('mobile menu opens Company and Help as pages and the map fits 360 px', asyn
   await page.getByRole('button', { name: 'Open navigation' }).click();
   await page.getByRole('link', { name: 'Company', exact: true }).click();
   await expect(page).toHaveURL(/\/company$/);
-  await expect(page.getByRole('heading', { name: 'Presbec Ghana Limited', level: 1 })).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'Built for trust. Designed for Ghana.', level: 1 }),
+  ).toBeVisible();
 
   await page.getByRole('button', { name: 'Open navigation' }).click();
   await page.getByRole('link', { name: 'Help', exact: true }).click();

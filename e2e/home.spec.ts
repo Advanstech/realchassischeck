@@ -235,10 +235,44 @@ test('VIN focus does not move a fully visible desktop card', async ({ page }) =>
 
 test('company, offline and not-found pages render inside the shell', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 800 });
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.goto('/company');
-  await expect(page.getByRole('heading', { name: 'Presbec Ghana Limited', level: 1 })).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'Built for trust. Designed for Ghana.', level: 1 }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'Vehicle intelligence. Not a car marketplace.' }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'More clarity. Less uncertainty.' }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'Global records. A locally relevant experience.' }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'Different journeys. Shared peace of mind.' }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'Trust starts with being clear.' }),
+  ).toBeVisible();
+  await expect(
+    page.locator('.company-status').getByText(/Full-report checkout is not yet available/),
+  ).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Explore a VIN check' })).toBeVisible();
   await expectNoOverflow(page);
-  await capture(page, 'company-360');
+  await page.evaluate(async () => {
+    const step = window.innerHeight * 0.65;
+    for (let y = 0; y < document.body.scrollHeight; y += step) {
+      window.scrollTo({ top: y, behavior: 'instant' });
+      await new Promise((resolve) => setTimeout(resolve, 150));
+    }
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  });
+  await expect(page.locator('.company-page [data-company-reveal]:not(.is-revealed)')).toHaveCount(0);
+  await expect.poll(() => page.locator('.company-page [data-company-reveal]').evaluateAll(
+    (elements) => elements.every((element) => getComputedStyle(element).opacity === '1'),
+  )).toBe(true);
+  await capture(page, 'company-360', false);
 
   await page.goto('/offline');
   await expect(page.getByRole('heading', { name: 'You’re offline.', level: 1 })).toBeVisible();
@@ -248,5 +282,19 @@ test('company, offline and not-found pages render inside the shell', async ({ pa
   await page.goto('/this-route-does-not-exist');
   await expect(page.getByRole('heading', { name: 'Page not found', level: 1 })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Go home' })).toBeVisible();
+  await expectNoOverflow(page);
+});
+
+test('company hero places its mission card beside the copy on desktop', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.goto('/company');
+
+  const heroCopy = await page.locator('.company-hero-copy').boundingBox();
+  const missionCard = await page.locator('.company-mission-card').boundingBox();
+  expect(heroCopy).not.toBeNull();
+  expect(missionCard).not.toBeNull();
+  if (!heroCopy || !missionCard) throw new Error('Company hero content is not visible');
+  expect(missionCard.x).toBeGreaterThan(heroCopy.x + heroCopy.width);
+  await expect(page.locator('.company-vision-copy')).toHaveCSS('position', 'sticky');
   await expectNoOverflow(page);
 });
