@@ -1,9 +1,11 @@
 'use client';
 
 import { Pause, Play } from 'lucide-react';
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { AnansiFigure } from '@/components/anansi-figure';
 
 const STORY_INTERVAL_MS = 4500;
+const BLINK_DURATION_MS = 520;
 
 type AnansiStory = {
   title: string;
@@ -54,30 +56,39 @@ export function AnansiHero() {
   );
   const [override, setOverride] = useState<boolean | null>(null);
   const paused = override ?? reducedMotion;
+  const [blinking, setBlinking] = useState(false);
+  const blinkTimer = useRef<number | null>(null);
+
+  /* Every report rotation, automatic or manual, comes with a single blink. */
+  const showStory = useCallback((next: (current: number) => number) => {
+    setStoryIndex(next);
+    setBlinking(true);
+    if (blinkTimer.current !== null) window.clearTimeout(blinkTimer.current);
+    blinkTimer.current = window.setTimeout(() => setBlinking(false), BLINK_DURATION_MS);
+  }, []);
+
+  useEffect(
+    () => () => {
+      if (blinkTimer.current !== null) window.clearTimeout(blinkTimer.current);
+    },
+    [],
+  );
 
   useEffect(() => {
     if (paused) return;
     const timer = window.setInterval(() => {
       if (!document.hidden) {
-        setStoryIndex((current) => (current + 1) % anansiStories.length);
+        showStory((current) => (current + 1) % anansiStories.length);
       }
     }, STORY_INTERVAL_MS);
     return () => window.clearInterval(timer);
-  }, [paused]);
+  }, [paused, showStory]);
 
   const story = anansiStories[storyIndex] ?? anansiStories[0];
 
   return (
     <>
-      {/* eslint-disable-next-line @next/next/no-img-element -- decorative brand illustration with CSS positioning */}
-      <img
-        className="anansi-peek"
-        src="/anansi-storyteller.svg"
-        alt=""
-        aria-hidden="true"
-        width={260}
-        height={310}
-      />
+      <AnansiFigure blinking={blinking} />
       <aside className="anansi-story" aria-label="Anansi sample VIN report">
         <div className="anansi-story-top">
           <span>ANANSI VIN REPORT</span>
@@ -109,7 +120,7 @@ export function AnansiHero() {
               className={index === storyIndex ? 'is-active' : undefined}
               aria-label={`Read report section: ${item.title}`}
               aria-current={index === storyIndex ? 'true' : undefined}
-              onClick={() => setStoryIndex(index)}
+              onClick={() => showStory(() => index)}
             />
           ))}
         </div>

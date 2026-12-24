@@ -211,10 +211,21 @@ export function HomeView() {
               </div>
               {/* eslint-disable-next-line @next/next/no-img-element -- brand illustration positioned by the hero CSS */}
               <img
-                className="hero-car"
+                className="hero-car hero-car-vector"
                 src="/vehicle-illustration.svg"
                 alt="Silver SUV illustration"
                 fetchPriority="high"
+              />
+              {/* eslint-disable-next-line @next/next/no-img-element -- night theme studio car, hidden in day theme */}
+              <img
+                className="hero-car hero-car-studio"
+                src="/vehicle-dark-studio.webp"
+                alt=""
+                aria-hidden="true"
+                width={1536}
+                height={1024}
+                loading="lazy"
+                decoding="async"
               />
               <div className="verified-float">
                 <span className="verified-icon">
