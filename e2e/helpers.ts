@@ -15,6 +15,7 @@ export const ACCOUNT = {
   name: 'Ama',
   language: 'en',
   intent: 'PERSONAL',
+  category: null,
 } as const;
 
 export const PREVIEW_PAYLOAD = {
@@ -40,6 +41,13 @@ export const PREVIEW_PAYLOAD = {
     region: 'north_america',
   },
   originOverridden: false,
+  verificationRoute: {
+    country: 'United States',
+    region: 'north_america',
+    system: 'usa',
+    connected: true,
+    checkedSystem: 'usa',
+  },
   counts: { accidents: 1, theft: 0, title_brands: 0, sales: 2, recalls: 1, service: 3 },
   totalRecords: 7,
   coverage: [{ name: 'NMVTIS', country: 'United States', status: 'checked', records: 7 }],
@@ -76,9 +84,20 @@ export async function expectNoOverflow(page: Page) {
   expect(overflow).toBe(0);
 }
 
-export async function capture(page: Page, name: string, fullPage = true) {
+export async function capture(page: Page, name: string, fullPage = true, resetScroll = true) {
   await mkdir(EVIDENCE_DIR, { recursive: true });
   await expectNoOverflow(page);
+  if (resetScroll) {
+    // Full-page evidence should start at the document origin, not a sticky header's
+    // position after a form control or step transition scrolled the page.
+    await page.evaluate(() => {
+      const root = document.documentElement;
+      const previousBehavior = root.style.scrollBehavior;
+      root.style.scrollBehavior = 'auto';
+      window.scrollTo(0, 0);
+      root.style.scrollBehavior = previousBehavior;
+    });
+  }
   await page.screenshot({ path: path.join(EVIDENCE_DIR, `${name}.png`), fullPage });
 }
 

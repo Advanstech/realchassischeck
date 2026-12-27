@@ -119,7 +119,7 @@ export default function SampleReportPage() {
               A live preview only shows data returned by the connected provider. Missing records
               never appear as a guaranteed clean history.
             </p>
-            <Link href="/#check" className="button red">
+            <Link href="/vin-check" className="button red">
               Check your VIN <ArrowRight size={16} />
             </Link>
           </aside>

@@ -1,0 +1,215 @@
+import { expect, test, type Page } from '@playwright/test';
+import { ACCOUNT, apiError, capture, json } from './helpers';
+
+const BASE_URL = process.env.E2E_BASE_URL ?? 'http://localhost:3000';
+const AUTH_ME = /\/api\/v1\/auth\/me$/;
+const REFRESH = /\/api\/v1\/auth\/refresh$/;
+const PASSWORD_SET = /\/api\/v1\/auth\/password\/set$/;
+const LOGOUT = /\/api\/v1\/auth\/logout$/;
+const LOGOUT_ALL = /\/api\/v1\/auth\/logout-all$/;
+const ONBOARDING = /\/api\/v1\/onboarding$/;
+const ORDERS = /\/api\/v1\/orders(\?.*)?$/;
+
+const SESSION_TIMES = {
+  accessExpiresAt: '2026-12-25T11:00:00.000Z',
+  refreshExpiresAt: '2027-01-24T11:00:00.000Z',
+};
+
+function dashboardAccount(overrides: Record<string, unknown> = {}) {
+  return {
+    ...ACCOUNT,
+    firstName: 'Ama',
+    lastName: 'Mensah',
+    name: 'Ama Mensah',
+    email: 'ama@example.com',
+    phone: '+233241234567',
+    accountType: 'IMPORTER',
+    category: 'IMPORTER',
+    kycStatus: 'PENDING_REVIEW',
+    kycLevel: 2,
+    intent: 'IMPORTER',
+    hasPassword: false,
+    ...overrides,
+  };
+}
+
+const ONBOARDING_REVIEW = {
+  accountType: 'IMPORTER',
+  category: 'IMPORTER',
+  intent: 'IMPORTER',
+  level: 'REGISTERED',
+  kycStatus: 'PENDING_REVIEW',
+  kycLevel: 2,
+  kycNote: null,
+  bio: {
+    firstName: 'Ama',
+    lastName: 'Mensah',
+    email: 'ama@example.com',
+    phone: '+233241234567',
+  },
+  hasAccountType: true,
+  hasBio: true,
+  hasKyc: true,
+  nextStep: 'REVIEW',
+  complete: false,
+  submittedAt: '2026-12-24T15:30:00.000Z',
+  reviewedAt: null,
+};
+
+const ORDERS_PAYLOAD = {
+  orders: [
+    {
+      id: '88888888-8888-4888-8888-888888888888',
+      publicRef: 'RCC-ORD-7K3M9QXA',
+      lookupPublicId: 'RCC-TEST2345',
+      vin: '1HGCM82633A004352',
+      status: 'PAID',
+      amountPesewas: 14_900,
+      currency: 'GHS',
+      contactHint: '+233 •• ••• 4567',
+      paymentMethod: 'MOBILE_MONEY',
+      paidAt: '2026-12-24T16:00:00.000Z',
+      expiresAt: '2026-12-24T16:15:00.000Z',
+      createdAt: '2026-12-24T15:45:00.000Z',
+      updatedAt: '2026-12-24T16:00:00.000Z',
+    },
+    {
+      id: '99999999-9999-4999-8999-999999999999',
+      publicRef: 'RCC-ORD-4M2N8QWR',
+      lookupPublicId: null,
+      vin: '2T1BURHE0JC012345',
+      status: 'DELIVERED',
+      amountPesewas: 14_900,
+      currency: 'GHS',
+      contactHint: '+233 •• ••• 4567',
+      paymentMethod: 'CARD',
+      paidAt: '2026-12-23T10:00:00.000Z',
+      expiresAt: '2026-12-23T10:15:00.000Z',
+      createdAt: '2026-12-23T09:45:00.000Z',
+      updatedAt: '2026-12-23T10:02:00.000Z',
+    },
+  ],
+};
+
+async function hintCookie(page: Page) {
+  await page.context().addCookies([{ name: 'rcc_session', value: '1', url: BASE_URL }]);
+}
+
+test('the dashboard shows onboarding, orders, password changes and signing out everywhere', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await hintCookie(page);
+
+  let account: Record<string, unknown> = dashboardAccount();
+  let currentPassword = '';
+  let signedOut = false;
+  let logoutAllCalls = 0;
+  const passwordCalls: Record<string, unknown>[] = [];
+
+  await page.route(AUTH_ME, (route) =>
+    signedOut
+      ? apiError(route, 401, 'You need to sign in to continue.', 'UNAUTHENTICATED')
+      : json(route, account),
+  );
+  await page.route(REFRESH, (route) =>
+    signedOut
+      ? apiError(route, 401, 'Your session has expired.', 'UNAUTHENTICATED')
+      : json(route, { user: account, ...SESSION_TIMES }),
+  );
+  await page.route(ONBOARDING, (route) => json(route, ONBOARDING_REVIEW));
+  await page.route(ORDERS, (route) => json(route, ORDERS_PAYLOAD));
+  await page.route(PASSWORD_SET, (route) => {
+    const body = route.request().postDataJSON() as { currentPassword?: string; password: string };
+    passwordCalls.push(body);
+    if (currentPassword) {
+      if (body.currentPassword !== currentPassword) {
+        return apiError(route, 400, 'Your current password is not correct.', 'VALIDATION_FAILED');
+      }
+    } else if (body.currentPassword) {
+      return apiError(route, 400, 'Enter your current password.', 'VALIDATION_FAILED');
+    }
+    currentPassword = body.password;
+    account = { ...account, hasPassword: true };
+    return json(route, account);
+  });
+  await page.route(LOGOUT, (route) => route.fulfill({ status: 204, body: '' }));
+  await page.route(LOGOUT_ALL, (route) => {
+    logoutAllCalls += 1;
+    signedOut = true;
+    return route.fulfill({ status: 204, body: '' });
+  });
+
+  await page.goto('/account');
+  await expect(page.getByRole('heading', { name: 'Hello, Ama Mensah.', level: 1 })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /Identity check pending review/ })).toBeVisible();
+  await expect(page.getByText('1HGCM82633A004352')).toBeVisible();
+  await expect(page.getByText('RCC-ORD-7K3M9QXA', { exact: true })).toBeVisible();
+  await expect(page.getByText('Report ready')).toBeVisible();
+  await expect(page.getByRole('heading', { name: /Add a password/ })).toBeVisible();
+  await capture(page, 'account-dashboard-desktop');
+
+  await page.getByLabel('New password').fill('Secret123');
+  await page.getByRole('button', { name: 'Set password' }).click();
+  await expect(page.getByRole('status')).toContainText('Password saved.');
+  await expect(page.getByRole('heading', { name: 'Password' })).toBeVisible();
+
+  await page.getByLabel('Current password').fill('Secret123');
+  await page.getByLabel('New password').fill('NewSecret456');
+  await page.getByRole('button', { name: 'Change password' }).click();
+  await expect(page.getByRole('status')).toContainText('Password saved.');
+  expect(passwordCalls).toEqual([
+    { password: 'Secret123' },
+    { currentPassword: 'Secret123', password: 'NewSecret456' },
+  ]);
+
+  await page.getByRole('button', { name: 'Sign out of all devices' }).click();
+  await expect(page).toHaveURL(/\/$/);
+  await expect(page.getByRole('link', { name: 'Log in' }).first()).toBeVisible();
+  expect(logoutAllCalls).toBe(1);
+});
+
+test('parallel dashboard calls share one refresh rotation when the access token expires', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await hintCookie(page);
+
+  const account = dashboardAccount({ hasPassword: true });
+  let refreshCalls = 0;
+  let onboardingCalls = 0;
+  let orderCalls = 0;
+
+  await page.route(AUTH_ME, (route) => json(route, account));
+  await page.route(REFRESH, async (route) => {
+    refreshCalls += 1;
+    // Hold the rotation open so both expired calls converge on the same promise.
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    return json(route, { user: account, ...SESSION_TIMES });
+  });
+  await page.route(ONBOARDING, (route) => {
+    onboardingCalls += 1;
+    if (onboardingCalls === 1) {
+      return apiError(route, 401, 'Your session has expired.', 'UNAUTHENTICATED');
+    }
+    return json(route, ONBOARDING_REVIEW);
+  });
+  await page.route(ORDERS, (route) => {
+    orderCalls += 1;
+    if (orderCalls === 1) {
+      return apiError(route, 401, 'Your session has expired.', 'UNAUTHENTICATED');
+    }
+    return json(route, ORDERS_PAYLOAD);
+  });
+
+  await page.goto('/account');
+  await expect(page.getByRole('heading', { name: 'Hello, Ama Mensah.', level: 1 })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /Identity check pending review/ })).toBeVisible();
+  await expect(page.getByText('1HGCM82633A004352')).toBeVisible();
+
+  expect(onboardingCalls).toBe(2);
+  expect(orderCalls).toBe(2);
+  expect(refreshCalls).toBe(1);
+  await page.waitForTimeout(250);
+  expect(refreshCalls).toBe(1);
+});

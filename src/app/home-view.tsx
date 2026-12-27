@@ -318,7 +318,7 @@ export function HomeView() {
                 </div>
               ))}
             </div>
-            <Link className="button navy" href="/#check">
+            <Link className="button navy" href="/vin-check">
               Check a VIN for free <ArrowRight size={17} />
             </Link>
           </div>
@@ -411,7 +411,7 @@ export function HomeView() {
                 Move forward with confidence.
               </h2>
             </div>
-            <Link className="button red" href="/#check">
+            <Link className="button red" href="/vin-check">
               Start your free VIN check <ArrowRight size={18} />
             </Link>
           </div>

@@ -55,6 +55,14 @@ describe('VIN input', () => {
     expect(normaliseVin(' 1hgcm-82633 a004352 ')).toBe(SAMPLE_VIN);
   });
 
+  it('gives both VIN entry points the same valid lookup payload', () => {
+    for (const input of [SAMPLE_VIN.toLowerCase(), formatVinDisplay(SAMPLE_VIN)]) {
+      const cleaned = formatVinInput(input);
+      expect(validateVin(cleaned)).toBeNull();
+      expect(normaliseVin(cleaned)).toBe(SAMPLE_VIN);
+    }
+  });
+
   it('maps clean caret positions onto the formatted display', () => {
     const display = '1HG-CM8263-3A-004352';
     expect(caretFromRawPosition(0, display)).toBe(0);

@@ -67,7 +67,7 @@ const productVision = [
   {
     icon: HeartHandshake,
     title: 'A familiar way to pay and understand',
-    text: 'The roadmap includes cedi pricing, mobile money and plain-language reports. Paid checkout is not available in this preview yet; additional language support is a future goal.',
+    text: 'The roadmap includes cedi pricing, mobile money and plain-language reports. Report checkout now starts from the vehicle preview with mobile money or card; additional language support is a future goal.',
   },
   {
     icon: ScanLine,
@@ -137,7 +137,7 @@ export default function CompanyPage() {
                 A vehicle’s past shouldn’t be a mystery. We’re building a clearer way to understand
                 it — for the people who buy, import and work with vehicles every day.
               </p>
-              <Link href="/#check" className="button red">
+              <Link href="/vin-check" className="button red">
                 Explore a VIN check <ArrowRight size={17} />
               </Link>
             </div>
@@ -237,9 +237,10 @@ export default function CompanyPage() {
               <div>
                 <strong>A direction, not a promise of live features.</strong>
                 <p>
-                  This preview supports free VIN checks and secure sign-in. Full-report checkout is
-                  not yet available. Capabilities below are product plans, not a guarantee that
-                  those features are live.
+                  This preview supports free VIN checks, secure sign-in and full-report checkout
+                  from the vehicle preview. Live payments are switched on only after the
+                  go/no-go. Capabilities below are product plans, not a guarantee that those
+                  features are live.
                 </p>
               </div>
             </div>
@@ -302,7 +303,7 @@ export default function CompanyPage() {
                 Make the next decision better.
               </h2>
             </div>
-            <Link className="button red" href="/#check">
+            <Link className="button red" href="/vin-check">
               Explore the experience <ArrowRight size={18} />
             </Link>
           </div>

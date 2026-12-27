@@ -15,13 +15,26 @@ function session(overrides: Record<string, unknown> = {}) {
   };
 }
 
+function channelOf(contact: string): 'sms' | 'email' {
+  return contact.includes('@') ? 'email' : 'sms';
+}
+
+async function fillPin(page: Page, code: string) {
+  for (const [index, digit] of code.split('').entries()) {
+    await page.getByLabel(`Digit ${index + 1} of 6`).fill(digit);
+  }
+}
+
 async function mockAuth(page: Page) {
   let account: Record<string, unknown> = { ...ACCOUNT };
+  const requests: { contact: string }[] = [];
   await page.route(POST_REQUEST, (route) => {
-    const body = route.request().postDataJSON() as { channel: 'sms' | 'email'; contact: string };
+    const body = route.request().postDataJSON() as { contact: string };
+    requests.push({ contact: body.contact });
+    const channel = channelOf(body.contact);
     return json(route, {
-      channel: body.channel,
-      contactHint: body.channel === 'email' ? 'a***@example.com' : '+233 •• ••• 0000',
+      channel,
+      contactHint: channel === 'email' ? 'a***@example.com' : '+233 *** 000',
       expiresInSeconds: 300,
       resendAfterSeconds: 30,
       attemptsAllowed: 5,
@@ -29,55 +42,77 @@ async function mockAuth(page: Page) {
     });
   });
   await page.route(POST_VERIFY, (route) => {
-    const body = route.request().postDataJSON() as { channel: 'sms' | 'email'; code: string };
+    const body = route.request().postDataJSON() as { contact: string; code: string };
     if (body.code !== '123456') {
       return apiError(route, 401, 'That code is not correct. Please check it and try again.', 'OTP_INVALID');
     }
-    return json(route, session(body.channel === 'sms' ? { phone: '+233200000000' } : {}));
+    return json(
+      route,
+      session(channelOf(body.contact) === 'sms' ? { phone: '+233200000000' } : {}),
+    );
   });
   await page.route(AUTH_ME, (route) => {
     if (route.request().method() === 'PATCH') {
-      const body = route.request().postDataJSON() as { name?: string; intent?: string };
+      const body = route.request().postDataJSON() as { name?: string; language?: string };
       account = { ...account, ...body };
       return json(route, account);
     }
     return json(route, account);
   });
   await page.route(POST_LOGOUT, (route) => route.fulfill({ status: 204, body: '' }));
+  return { requests };
 }
 
-test('wrong code, then email sign-in, profile save and sign out', async ({ page }) => {
+test('code sign-in: wrong code, then email code, profile save and sign out', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
-  await mockAuth(page);
+  const auth = await mockAuth(page);
   await page.goto('/login');
 
-  await expect(page.getByRole('heading', { name: 'One secure sign-in. A clearer view.' })).toBeVisible();
-  await page.getByRole('button', { name: 'Email', exact: true }).click();
-  await page.getByLabel('Email address').fill('ama@example.com');
-  await page.getByRole('button', { name: 'Send my secure code' }).click();
+  await expect(page.locator('.auth-display')).toContainText('One secure sign-in.');
+  await expect(page.locator('.auth-display')).toContainText('A clearer view.');
+  // Password is the default: email address and password first.
+  await expect(page.getByRole('heading', { name: 'Sign in to your account', level: 1 })).toBeVisible();
+  await expect(page.getByLabel('Email address')).toBeVisible();
+  const passwordInput = page.locator('#auth-password');
+  await expect(passwordInput).toBeVisible();
+  await expect(passwordInput).toHaveAttribute('type', 'password');
+  await page.getByRole('button', { name: 'Show password' }).click();
+  await expect(passwordInput).toHaveAttribute('type', 'text');
+  await page.getByRole('button', { name: 'Hide password' }).click();
+  await expect(passwordInput).toHaveAttribute('type', 'password');
+
+  await page.getByRole('button', { name: 'Sign in with a 6-digit code instead' }).click();
+  await expect(page.getByRole('heading', { name: 'Sign in with a code', level: 1 })).toBeFocused();
+  await page.getByLabel('Email address or phone number').fill('ama@example.com');
+  await page.getByRole('button', { name: 'Send me a 6-digit code' }).click();
 
   await expect(page.getByTestId('mock-code')).toContainText('123456');
-  await expect(page.getByRole('heading', { name: 'Enter your six-digit code' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Enter your 6-digit code' })).toBeVisible();
+  await expect(page.getByLabel('Digit 1 of 6')).toBeFocused();
+  await expect(page.locator('.auth-card')).toContainText('We sent a 6-digit code to a***@example.com');
+  await expect(page.locator('.code-notice')).toContainText('Check your inbox and spam folder.');
+  await expect(page.getByRole('button', { name: /Resend code in \d+s/ })).toBeDisabled();
   await capture(page, 'login-otp-desktop');
 
-  await page.getByLabel('One-time code').fill('000000');
-  await page.getByRole('button', { name: 'Verify and continue' }).click();
+  await fillPin(page, '000000');
+  await page.getByRole('button', { name: 'Verify & sign in' }).click();
   await expect(page.locator('.form-error')).toHaveText(
     'That code is not correct. Please check it and try again.',
   );
 
   await page.getByRole('button', { name: 'Use this code' }).click();
-  await expect(page.getByLabel('One-time code')).toHaveValue('123456');
-  await page.getByRole('button', { name: 'Verify and continue' }).click();
+  await expect(page.getByLabel('Digit 1 of 6')).toHaveValue('1');
+  await expect(page.getByLabel('Digit 6 of 6')).toHaveValue('6');
+  await page.getByRole('button', { name: 'Verify & sign in' }).click();
 
   await expect(page).toHaveURL(/\/account$/);
   await expect(page.getByRole('heading', { name: 'Hello, Ama.', level: 1 })).toBeVisible();
   await expect(page.getByRole('link', { name: 'My account' })).toBeVisible();
+  expect(auth.requests).toEqual([{ contact: 'ama@example.com' }]);
   await expectNoOverflow(page);
   await capture(page, 'account-desktop');
 
   await page.getByLabel('Full name').fill('Ama Mensah');
-  await page.getByLabel('How will you use Real Chassis Check?').selectOption('BUSINESS');
   await page.getByRole('button', { name: 'Save profile' }).click();
   await expect(page.getByRole('status')).toContainText('Profile saved.');
   await expect(page.getByRole('heading', { name: 'Hello, Ama Mensah.', level: 1 })).toBeVisible();
@@ -87,28 +122,37 @@ test('wrong code, then email sign-in, profile save and sign out', async ({ page 
   await expect(page.getByRole('link', { name: 'Log in' }).first()).toBeVisible();
 });
 
-test('SMS sign-in fits 360 px and the mobile menu opens on the login page', async ({ page }) => {
+test('SMS code sign-in fits 360 px and the mobile menu opens on the login page', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 800 });
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await mockAuth(page);
+  const auth = await mockAuth(page);
   await page.goto('/login');
 
   await expectNoOverflow(page);
+  await expect(page.locator('#auth-contact')).toHaveCSS('font-size', '16px');
+  const cardTop = await page.locator('.auth-card').evaluate((element) => element.getBoundingClientRect().top);
+  const introTop = await page.locator('.auth-intro').evaluate((element) => element.getBoundingClientRect().top);
+  expect(cardTop).toBeLessThan(introTop);
   await capture(page, 'login-360');
 
   await page.getByRole('button', { name: 'Open navigation' }).click();
   await expect(page.getByRole('link', { name: 'For businesses' })).toBeVisible();
   await page.getByRole('button', { name: 'Close navigation' }).click();
 
-  await expect(page.getByRole('button', { name: 'SMS', exact: true })).toHaveAttribute(
-    'aria-pressed',
-    'true',
-  );
-  await page.getByLabel('Phone number').fill('+233 20 000 0000');
-  await page.getByRole('button', { name: 'Send my secure code' }).click();
+  await page.getByRole('button', { name: 'Sign in with a 6-digit code instead' }).click();
+  await page.getByLabel('Email address or phone number').fill('020 000 0000');
+  await page.getByRole('button', { name: 'Send me a 6-digit code' }).click();
+  await expect(page.getByRole('heading', { name: 'Enter your 6-digit code' })).toBeVisible();
+  await expect(page.getByLabel('Digit 1 of 6')).toBeFocused();
+  await expect(page.locator('.auth-card')).toContainText('We sent a 6-digit code to +233 *** 000');
+  await expect(page.locator('.code-notice')).toContainText('Check your messages.');
   await expect(page.getByTestId('mock-code')).toContainText('Development code: 123456');
+  await expectNoOverflow(page);
+  await capture(page, 'login-otp-360');
+  expect(auth.requests).toEqual([{ contact: '020 000 0000' }]);
+
   await page.getByRole('button', { name: 'Use this code' }).click();
-  await page.getByRole('button', { name: 'Verify and continue' }).click();
+  await page.getByRole('button', { name: 'Verify & sign in' }).click();
 
   await expect(page).toHaveURL(/\/account$/);
   await expect(page.getByRole('heading', { name: 'Hello, Ama.', level: 1 })).toBeVisible();

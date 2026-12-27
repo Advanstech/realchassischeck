@@ -67,7 +67,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Send a six-digit sign-in code to a phone number or email (ACC-03) */
+        /** Send a six-digit sign-in code to an email address or phone number (ACC-03) */
         post: operations["AuthController_requestOtp"];
         delete?: never;
         options?: never;
@@ -86,6 +86,57 @@ export interface paths {
         put?: never;
         /** Exchange a code for a session; sets the access and refresh cookies */
         post: operations["AuthController_verifyOtp"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/password/register": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create a buyer account with a password and sign in */
+        post: operations["AuthController_registerWithPassword"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/password/login": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Sign in with email address and password */
+        post: operations["AuthController_loginWithPassword"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/password/set": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Set a first password or change the current one */
+        post: operations["AuthController_setPassword"];
         delete?: never;
         options?: never;
         head?: never;
@@ -159,6 +210,108 @@ export interface paths {
         head?: never;
         /** Complete or edit the buyer profile (ACC-05 onboarding) */
         patch: operations["AuthController_updateMe"];
+        trace?: never;
+    };
+    "/api/v1/onboarding": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Current onboarding state, KYC status and next step */
+        get: operations["OnboardingController_state"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/onboarding/category": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Step 1: choose who you are: individual, dealer, importer, port agent or other */
+        post: operations["OnboardingController_selectCategory"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/onboarding/bio": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Step 2: first name, last name, email and phone number */
+        post: operations["OnboardingController_saveBio"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/onboarding/kyc": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Step 3: submit KYC details for review */
+        post: operations["OnboardingController_submitKyc"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/kyc": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** KYC applicants, optionally filtered by status */
+        get: operations["AdminKycController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/kyc/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Approve or reject a pending KYC application */
+        patch: operations["AdminKycController_review"];
         trace?: never;
     };
     "/api/v1/staff/auth/login": {
@@ -315,6 +468,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/transactions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Payment attempts across orders, newest first */
+        get: operations["AdminController_transactions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/activity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Recent staff and system activity from the audit log */
+        get: operations["AdminController_activity"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/providers": {
         parameters: {
             query?: never;
@@ -341,6 +528,143 @@ export interface paths {
         };
         /** Feature flags as they are stored */
         get: operations["AdminController_switches"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Orders attached to the signed-in buyer, newest first (ACC-02) */
+        get: operations["OrdersController_list"];
+        put?: never;
+        /** Create an order from a preview; idempotent on the Idempotency-Key */
+        post: operations["OrdersController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orders/{id}/pay": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Start a hosted payment at the gateway and return the checkout URL */
+        post: operations["OrdersController_pay"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orders/{id}/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Poll payment status; only a server-confirmed payment is PAID */
+        get: operations["OrdersController_status"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/webhooks/ngenius": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** N-Genius payment events: verify header secret, dedupe, confirm via status query */
+        post: operations["WebhooksController_ngenius"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/webhooks/gtpay": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** GTPay mobile-money events: verify HMAC signature, confirm via status query */
+        post: operations["WebhooksController_gtpay"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/orders/reconcile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Query the gateway for pending and expired orders from the last 24 hours (PAY-10) */
+        post: operations["AdminOrdersController_reconcile"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orders/{id}/report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The signed-in buyer’s report snapshot and receipt for a delivered order */
+        get: operations["ReportsController_orderReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reports/{publicId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Open a shared report with its access token (signed link) */
+        get: operations["ReportsController_shared"];
         put?: never;
         post?: never;
         delete?: never;
@@ -385,6 +709,16 @@ export interface components {
                 buildCountry: string;
                 /** @enum {string} */
                 region: "north_america" | "europe" | "japan" | "korea" | "china" | "other";
+            };
+            verificationRoute?: {
+                country: string;
+                /** @enum {string} */
+                region: "north_america" | "europe" | "japan" | "korea" | "china" | "other";
+                /** @enum {string|null} */
+                system: "usa" | "europe" | "asia" | null;
+                connected: boolean;
+                /** @enum {string|null} */
+                checkedSystem: "usa" | "europe" | "asia" | null;
             };
             originOverridden: boolean;
             counts: {
@@ -434,8 +768,6 @@ export interface components {
             sourceWanted: string;
         };
         OtpRequestDto: {
-            /** @enum {string} */
-            channel: "sms" | "email";
             contact: string;
         };
         OtpRequestResponseDto: {
@@ -448,8 +780,6 @@ export interface components {
             devCode?: string;
         };
         OtpVerifyDto: {
-            /** @enum {string} */
-            channel: "sms" | "email";
             contact: string;
             code: string;
         };
@@ -464,15 +794,40 @@ export interface components {
                 phone: string | null;
                 email: string | null;
                 name: string | null;
+                firstName: string | null;
+                lastName: string | null;
+                /** @enum {string} */
+                accountType: "REGISTERED" | "IMPORTER" | "BUSINESS";
+                /** @enum {string|null} */
+                category: "INDIVIDUAL" | "DEALER" | "IMPORTER" | "PORT" | "OTHER" | null;
+                /** @enum {string} */
+                kycStatus: "NOT_STARTED" | "IN_PROGRESS" | "PENDING_REVIEW" | "VERIFIED" | "REJECTED";
+                kycLevel: 0 | 1 | 2 | 3;
                 language: string;
                 /** @enum {string|null} */
                 intent: "PERSONAL" | "IMPORTER" | "BUSINESS" | null;
                 isNew: boolean;
+                hasPassword: boolean;
             };
             /** Format: date-time */
             accessExpiresAt: string;
             /** Format: date-time */
             refreshExpiresAt: string;
+        };
+        PasswordRegisterDto: {
+            firstName: string;
+            lastName: string;
+            email: string;
+            phone: string;
+            password: string;
+        };
+        PasswordLoginDto: {
+            contact: string;
+            password: string;
+        };
+        PasswordSetDto: {
+            currentPassword?: string;
+            password: string;
         };
         AccountProfileDto: {
             /** Format: uuid */
@@ -484,15 +839,159 @@ export interface components {
             phone: string | null;
             email: string | null;
             name: string | null;
+            firstName: string | null;
+            lastName: string | null;
+            /** @enum {string} */
+            accountType: "REGISTERED" | "IMPORTER" | "BUSINESS";
+            /** @enum {string|null} */
+            category: "INDIVIDUAL" | "DEALER" | "IMPORTER" | "PORT" | "OTHER" | null;
+            /** @enum {string} */
+            kycStatus: "NOT_STARTED" | "IN_PROGRESS" | "PENDING_REVIEW" | "VERIFIED" | "REJECTED";
+            kycLevel: 0 | 1 | 2 | 3;
             language: string;
             /** @enum {string|null} */
             intent: "PERSONAL" | "IMPORTER" | "BUSINESS" | null;
+            hasPassword: boolean;
         };
         AccountUpdateDto: {
             name?: string;
             language?: string;
             /** @enum {string} */
             intent?: "PERSONAL" | "IMPORTER" | "BUSINESS";
+        };
+        OnboardingStateDto: {
+            /** @enum {string} */
+            accountType: "REGISTERED" | "IMPORTER" | "BUSINESS";
+            /** @enum {string|null} */
+            category: "INDIVIDUAL" | "DEALER" | "IMPORTER" | "PORT" | "OTHER" | null;
+            /** @enum {string|null} */
+            intent: "PERSONAL" | "IMPORTER" | "BUSINESS" | null;
+            /** @enum {string} */
+            level: "GUEST" | "REGISTERED" | "IMPORTER" | "BUSINESS";
+            /** @enum {string} */
+            kycStatus: "NOT_STARTED" | "IN_PROGRESS" | "PENDING_REVIEW" | "VERIFIED" | "REJECTED";
+            kycLevel: 0 | 1 | 2 | 3;
+            kycNote: string | null;
+            bio: {
+                firstName: string | null;
+                lastName: string | null;
+                email: string | null;
+                phone: string | null;
+            };
+            hasAccountType: boolean;
+            hasBio: boolean;
+            hasKyc: boolean;
+            /** @enum {string} */
+            nextStep: "ACCOUNT_TYPE" | "BIO" | "KYC" | "REVIEW" | "DONE";
+            complete: boolean;
+            /** Format: date-time */
+            submittedAt: string | null;
+            /** Format: date-time */
+            reviewedAt: string | null;
+        };
+        OnboardingCategoryDto: {
+            /** @enum {string} */
+            category: "INDIVIDUAL" | "DEALER" | "IMPORTER" | "PORT" | "OTHER";
+        };
+        OnboardingBioDto: {
+            firstName: string;
+            lastName: string;
+            email: string;
+            phone: string;
+        };
+        OnboardingKycDto: {
+            dateOfBirth: string;
+            /** @enum {string} */
+            documentType: "GHANA_CARD" | "PASSPORT" | "DRIVER_LICENSE" | "VOTER_ID";
+            documentNumber: string;
+            addressLine: string;
+            city: string;
+            /** @enum {string} */
+            region: "greater_accra" | "ashanti" | "western" | "western_north" | "central" | "eastern" | "volta" | "oti" | "northern" | "savannah" | "north_east" | "upper_east" | "upper_west" | "bono" | "bono_east" | "ahafo";
+            occupation?: string;
+            businessName?: string;
+            businessRegistrationNumber?: string;
+            tin?: string;
+        };
+        AdminKycListDto: {
+            applicants: {
+                /** Format: uuid */
+                id: string;
+                firstName: string | null;
+                lastName: string | null;
+                name: string | null;
+                email: string | null;
+                phone: string | null;
+                /** @enum {string} */
+                accountType: "REGISTERED" | "IMPORTER" | "BUSINESS";
+                /** @enum {string|null} */
+                category: "INDIVIDUAL" | "DEALER" | "IMPORTER" | "PORT" | "OTHER" | null;
+                /** @enum {string|null} */
+                intent: "PERSONAL" | "IMPORTER" | "BUSINESS" | null;
+                /** @enum {string} */
+                level: "GUEST" | "REGISTERED" | "IMPORTER" | "BUSINESS";
+                /** @enum {string} */
+                kycStatus: "NOT_STARTED" | "IN_PROGRESS" | "PENDING_REVIEW" | "VERIFIED" | "REJECTED";
+                kycLevel: 0 | 1 | 2 | 3;
+                kycNote: string | null;
+                businessName: string | null;
+                businessRegistrationNumber: string | null;
+                tin: string | null;
+                /** @enum {string|null} */
+                documentType: "GHANA_CARD" | "PASSPORT" | "DRIVER_LICENSE" | "VOTER_ID" | null;
+                city: string | null;
+                region: string | null;
+                /** Format: date-time */
+                submittedAt: string | null;
+                /** Format: date-time */
+                reviewedAt: string | null;
+                /** Format: date-time */
+                createdAt: string;
+            }[];
+            counts: {
+                [key: string]: number;
+            };
+            total: number;
+        };
+        KycReviewDto: {
+            /** @enum {string} */
+            decision: "APPROVE" | "REJECT";
+            level?: 1 | 2 | 3;
+            note?: string;
+        };
+        AdminKycApplicantDto: {
+            /** Format: uuid */
+            id: string;
+            firstName: string | null;
+            lastName: string | null;
+            name: string | null;
+            email: string | null;
+            phone: string | null;
+            /** @enum {string} */
+            accountType: "REGISTERED" | "IMPORTER" | "BUSINESS";
+            /** @enum {string|null} */
+            category: "INDIVIDUAL" | "DEALER" | "IMPORTER" | "PORT" | "OTHER" | null;
+            /** @enum {string|null} */
+            intent: "PERSONAL" | "IMPORTER" | "BUSINESS" | null;
+            /** @enum {string} */
+            level: "GUEST" | "REGISTERED" | "IMPORTER" | "BUSINESS";
+            /** @enum {string} */
+            kycStatus: "NOT_STARTED" | "IN_PROGRESS" | "PENDING_REVIEW" | "VERIFIED" | "REJECTED";
+            kycLevel: 0 | 1 | 2 | 3;
+            kycNote: string | null;
+            businessName: string | null;
+            businessRegistrationNumber: string | null;
+            tin: string | null;
+            /** @enum {string|null} */
+            documentType: "GHANA_CARD" | "PASSPORT" | "DRIVER_LICENSE" | "VOTER_ID" | null;
+            city: string | null;
+            region: string | null;
+            /** Format: date-time */
+            submittedAt: string | null;
+            /** Format: date-time */
+            reviewedAt: string | null;
+            /** Format: date-time */
+            createdAt: string;
         };
         StaffLoginDto: {
             /** Format: email */
@@ -511,7 +1010,7 @@ export interface components {
                 role: "SUPER_ADMIN" | "OPERATIONS" | "FINANCE" | "SUPPORT";
                 /** @enum {string} */
                 status: "ACTIVE" | "SUSPENDED";
-                permissions: ("admin.read" | "orders.read" | "orders.write" | "refunds.write" | "settings.write" | "staff.manage")[];
+                permissions: ("admin.read" | "orders.read" | "orders.write" | "refunds.write" | "settings.write" | "staff.manage" | "kyc.read" | "kyc.review")[];
             };
             /** Format: date-time */
             accessExpiresAt: string;
@@ -528,7 +1027,7 @@ export interface components {
             role: "SUPER_ADMIN" | "OPERATIONS" | "FINANCE" | "SUPPORT";
             /** @enum {string} */
             status: "ACTIVE" | "SUSPENDED";
-            permissions: ("admin.read" | "orders.read" | "orders.write" | "refunds.write" | "settings.write" | "staff.manage")[];
+            permissions: ("admin.read" | "orders.read" | "orders.write" | "refunds.write" | "settings.write" | "staff.manage" | "kyc.read" | "kyc.review")[];
         };
         CreateStaffDto: {
             /** Format: email */
@@ -551,6 +1050,8 @@ export interface components {
                 vehicle: string;
                 vin: string;
                 contact: string;
+                buyerId: string | null;
+                buyerName: string | null;
                 method: string;
                 amountPesewas: number;
                 currency: string;
@@ -571,6 +1072,8 @@ export interface components {
             vehicle: string;
             vin: string;
             contact: string;
+            buyerId: string | null;
+            buyerName: string | null;
             method: string;
             amountPesewas: number;
             currency: string;
@@ -585,12 +1088,76 @@ export interface components {
             gateway: string | null;
             gatewayReference: string | null;
             paymentStatus: string | null;
+            transactions: {
+                /** Format: uuid */
+                id: string;
+                publicRef: string;
+                vin: string | null;
+                buyerId: string | null;
+                buyerName: string | null;
+                contact: string;
+                /** @enum {string} */
+                method: "MOBILE_MONEY" | "CARD";
+                gateway: string;
+                gatewayReference: string | null;
+                gatewayOrderReference: string | null;
+                /** @enum {string} */
+                status: "INITIATED" | "PENDING" | "APPROVED" | "DECLINED" | "FAILED" | "REFUNDED";
+                amountPesewas: number;
+                currency: string;
+                /** Format: date-time */
+                createdAt: string;
+                /** Format: date-time */
+                updatedAt: string;
+            }[];
             timeline: {
+                /** Format: date-time */
                 at: string;
                 label: string;
                 detail?: string;
+                actor?: string;
                 /** @enum {string} */
                 tone?: "neutral" | "ok" | "warn" | "bad";
+            }[];
+        };
+        AdminTransactionListDto: {
+            transactions: {
+                /** Format: uuid */
+                id: string;
+                publicRef: string;
+                vin: string | null;
+                buyerId: string | null;
+                buyerName: string | null;
+                contact: string;
+                /** @enum {string} */
+                method: "MOBILE_MONEY" | "CARD";
+                gateway: string;
+                gatewayReference: string | null;
+                gatewayOrderReference: string | null;
+                /** @enum {string} */
+                status: "INITIATED" | "PENDING" | "APPROVED" | "DECLINED" | "FAILED" | "REFUNDED";
+                amountPesewas: number;
+                currency: string;
+                /** Format: date-time */
+                createdAt: string;
+                /** Format: date-time */
+                updatedAt: string;
+            }[];
+            total: number;
+        };
+        AdminActivityListDto: {
+            activity: {
+                /** Format: uuid */
+                id: string;
+                actorId: string | null;
+                actorType: string;
+                actorName: string | null;
+                actorEmail: string | null;
+                action: string;
+                entity: string;
+                entityId: string | null;
+                /** Format: date-time */
+                createdAt: string;
             }[];
         };
         AdminProviderListDto: {
@@ -613,6 +1180,500 @@ export interface components {
                 enabled: boolean;
                 description: string | null;
             }[];
+        };
+        CreateOrderDto: {
+            lookupPublicId: string;
+            contactPhone: string;
+            contactEmail?: string;
+            /** @enum {boolean} */
+            consent: true;
+            idempotencyKey?: string;
+        };
+        OrderSummaryDto: {
+            /** Format: uuid */
+            id: string;
+            publicRef: string;
+            lookupPublicId: string | null;
+            vin: string | null;
+            /** @enum {string} */
+            status: "CREATED" | "PAYMENT_PENDING" | "PAYMENT_FAILED" | "EXPIRED" | "PAID" | "HELD" | "FULFILLING" | "DELIVERED" | "FAILED" | "REFUNDED" | "CREDITED" | "CANCELLED";
+            amountPesewas: number;
+            currency: string;
+            contactHint: string;
+            /** @enum {string|null} */
+            paymentMethod: "MOBILE_MONEY" | "CARD" | null;
+            /** Format: date-time */
+            paidAt: string | null;
+            /** Format: date-time */
+            expiresAt: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        OrderListDto: {
+            orders: {
+                /** Format: uuid */
+                id: string;
+                publicRef: string;
+                lookupPublicId: string | null;
+                vin: string | null;
+                /** @enum {string} */
+                status: "CREATED" | "PAYMENT_PENDING" | "PAYMENT_FAILED" | "EXPIRED" | "PAID" | "HELD" | "FULFILLING" | "DELIVERED" | "FAILED" | "REFUNDED" | "CREDITED" | "CANCELLED";
+                amountPesewas: number;
+                currency: string;
+                contactHint: string;
+                /** @enum {string|null} */
+                paymentMethod: "MOBILE_MONEY" | "CARD" | null;
+                /** Format: date-time */
+                paidAt: string | null;
+                /** Format: date-time */
+                expiresAt: string;
+                /** Format: date-time */
+                createdAt: string;
+                /** Format: date-time */
+                updatedAt: string;
+            }[];
+        };
+        PayOrderDto: {
+            /** @enum {string} */
+            method?: "MOBILE_MONEY" | "CARD";
+            payerName?: string;
+        };
+        OrderPayResponseDto: {
+            order: {
+                /** Format: uuid */
+                id: string;
+                publicRef: string;
+                lookupPublicId: string | null;
+                vin: string | null;
+                /** @enum {string} */
+                status: "CREATED" | "PAYMENT_PENDING" | "PAYMENT_FAILED" | "EXPIRED" | "PAID" | "HELD" | "FULFILLING" | "DELIVERED" | "FAILED" | "REFUNDED" | "CREDITED" | "CANCELLED";
+                amountPesewas: number;
+                currency: string;
+                contactHint: string;
+                /** @enum {string|null} */
+                paymentMethod: "MOBILE_MONEY" | "CARD" | null;
+                /** Format: date-time */
+                paidAt: string | null;
+                /** Format: date-time */
+                expiresAt: string;
+                /** Format: date-time */
+                createdAt: string;
+                /** Format: date-time */
+                updatedAt: string;
+            };
+            payment: {
+                /** Format: uuid */
+                id: string;
+                gateway: string;
+                gatewayReference: string | null;
+                gatewayOrderReference: string | null;
+                /** @enum {string} */
+                status: "INITIATED" | "PENDING" | "APPROVED" | "DECLINED" | "FAILED" | "REFUNDED";
+                amountPesewas: number;
+                currency: string;
+                checkoutUrl: string | null;
+                /** Format: date-time */
+                createdAt: string;
+                /** Format: date-time */
+                updatedAt: string;
+            };
+            checkoutUrl: string | null;
+        };
+        OrderStatusResponseDto: {
+            order: {
+                /** Format: uuid */
+                id: string;
+                publicRef: string;
+                lookupPublicId: string | null;
+                vin: string | null;
+                /** @enum {string} */
+                status: "CREATED" | "PAYMENT_PENDING" | "PAYMENT_FAILED" | "EXPIRED" | "PAID" | "HELD" | "FULFILLING" | "DELIVERED" | "FAILED" | "REFUNDED" | "CREDITED" | "CANCELLED";
+                amountPesewas: number;
+                currency: string;
+                contactHint: string;
+                /** @enum {string|null} */
+                paymentMethod: "MOBILE_MONEY" | "CARD" | null;
+                /** Format: date-time */
+                paidAt: string | null;
+                /** Format: date-time */
+                expiresAt: string;
+                /** Format: date-time */
+                createdAt: string;
+                /** Format: date-time */
+                updatedAt: string;
+            };
+            payment: {
+                /** Format: uuid */
+                id: string;
+                gateway: string;
+                gatewayReference: string | null;
+                gatewayOrderReference: string | null;
+                /** @enum {string} */
+                status: "INITIATED" | "PENDING" | "APPROVED" | "DECLINED" | "FAILED" | "REFUNDED";
+                amountPesewas: number;
+                currency: string;
+                checkoutUrl: string | null;
+                /** Format: date-time */
+                createdAt: string;
+                /** Format: date-time */
+                updatedAt: string;
+            } | null;
+            reportReady: boolean;
+        };
+        WebhookAckDto: {
+            /** @enum {boolean} */
+            received: true;
+        };
+        ReconcileOrdersResponseDto: {
+            checked: number;
+            updated: number;
+            expired: number;
+        };
+        ReportResponseDto: {
+            order: {
+                /** Format: uuid */
+                id: string;
+                publicRef: string;
+                lookupPublicId: string | null;
+                vin: string | null;
+                /** @enum {string} */
+                status: "CREATED" | "PAYMENT_PENDING" | "PAYMENT_FAILED" | "EXPIRED" | "PAID" | "HELD" | "FULFILLING" | "DELIVERED" | "FAILED" | "REFUNDED" | "CREDITED" | "CANCELLED";
+                amountPesewas: number;
+                currency: string;
+                contactHint: string;
+                /** @enum {string|null} */
+                paymentMethod: "MOBILE_MONEY" | "CARD" | null;
+                /** Format: date-time */
+                paidAt: string | null;
+                /** Format: date-time */
+                expiresAt: string;
+                /** Format: date-time */
+                createdAt: string;
+                /** Format: date-time */
+                updatedAt: string;
+            };
+            report: {
+                meta: {
+                    reportId: string;
+                    /** Format: date-time */
+                    generatedAt: string;
+                    vin: string;
+                    providers: string[];
+                    rulesVersion: string;
+                    /** @enum {string} */
+                    currency: "GHS";
+                    /** @enum {string} */
+                    language: "en";
+                };
+                verdict: {
+                    /** @enum {string} */
+                    level: "clear" | "caution" | "high_risk" | "unknown";
+                    summary: string;
+                    reasons: {
+                        code: string;
+                        text: string;
+                    }[];
+                    rulesVersion: string;
+                };
+                ghanaCheck: {
+                    ruleVersion: string;
+                    effectiveDate: string;
+                    items: {
+                        /** @enum {string} */
+                        key: "age" | "flood" | "fire" | "structuralDamage" | "totalLoss";
+                        label: string;
+                        /** @enum {string} */
+                        status: "ok" | "review" | "likely_refused" | "unknown";
+                        explanation: string;
+                    }[];
+                    gsaNotice: string;
+                    links: {
+                        name: string;
+                        /** Format: uri */
+                        url: string;
+                    }[];
+                    advisory: string;
+                };
+                vehicle: {
+                    make: string;
+                    model: string;
+                    year: number;
+                    trim: string | null;
+                    engine: string | null;
+                    transmission: string | null;
+                    body: string | null;
+                    drive: string | null;
+                    fuel: string | null;
+                    plant: string | null;
+                    buildCountry: string;
+                    /** @enum {string} */
+                    decodeConfidence: "high" | "medium" | "low";
+                };
+                titleBrand: {
+                    date: string;
+                    state: string;
+                    /** @enum {string} */
+                    brand: "clean" | "salvage" | "rebuilt" | "flood" | "fire" | "junk" | "other";
+                    source: string;
+                }[];
+                accidentDamage: {
+                    date: string;
+                    type: string;
+                    /** @enum {string} */
+                    severity: "minor" | "moderate" | "severe";
+                    area: string;
+                    source: string;
+                }[];
+                odometer: {
+                    readings: {
+                        date: string;
+                        value: number;
+                        /** @enum {string} */
+                        unit: "km" | "mi";
+                        valueKm: number;
+                        source: string;
+                    }[];
+                    summary: {
+                        latestValue: number | null;
+                        /** @enum {string|null} */
+                        latestUnit: "km" | "mi" | null;
+                        latestValueKm: number | null;
+                        rollbackFlag: boolean;
+                        rollbackNote?: string;
+                        mileageGapYears?: number;
+                    };
+                };
+                auctionSales: {
+                    date: string;
+                    house: string;
+                    location: string;
+                    priceUsd: number | null;
+                    conditionNotes: string | null;
+                    source: string;
+                }[];
+                theft: {
+                    date: string;
+                    status: string;
+                    source: string;
+                }[];
+                recalls: {
+                    campaign: string;
+                    date: string;
+                    remedyStatus: string;
+                    source: string;
+                }[];
+                ownership: {
+                    from: string;
+                    to: string | null;
+                    type: string;
+                    region: string;
+                }[];
+                coverage: {
+                    sourcesChecked: string[];
+                    countriesCovered: string[];
+                    notCovered: string[];
+                    displayRules: string;
+                    disclaimer: string;
+                };
+                cost: {
+                    providerCostUsd: number;
+                    /** @enum {string} */
+                    currency: "USD";
+                    calls: {
+                        provider: string;
+                        purpose: string;
+                        costUsd: number;
+                        durationMs: number;
+                        status: string;
+                        /** Format: date-time */
+                        calledAt: string;
+                    }[];
+                };
+            };
+            receipt: {
+                number: string;
+                orderRef: string;
+                /** Format: date-time */
+                issuedAt: string;
+                /** Format: date-time */
+                paidAt: string | null;
+                /** @enum {string|null} */
+                method: "MOBILE_MONEY" | "CARD" | null;
+                currency: string;
+                items: {
+                    description: string;
+                    amountPesewas: number;
+                }[];
+                totalPesewas: number;
+                company: {
+                    name: string;
+                    product: string;
+                    email: string;
+                };
+            };
+        };
+        SharedReportResponseDto: {
+            report: {
+                meta: {
+                    reportId: string;
+                    /** Format: date-time */
+                    generatedAt: string;
+                    vin: string;
+                    providers: string[];
+                    rulesVersion: string;
+                    /** @enum {string} */
+                    currency: "GHS";
+                    /** @enum {string} */
+                    language: "en";
+                };
+                verdict: {
+                    /** @enum {string} */
+                    level: "clear" | "caution" | "high_risk" | "unknown";
+                    summary: string;
+                    reasons: {
+                        code: string;
+                        text: string;
+                    }[];
+                    rulesVersion: string;
+                };
+                ghanaCheck: {
+                    ruleVersion: string;
+                    effectiveDate: string;
+                    items: {
+                        /** @enum {string} */
+                        key: "age" | "flood" | "fire" | "structuralDamage" | "totalLoss";
+                        label: string;
+                        /** @enum {string} */
+                        status: "ok" | "review" | "likely_refused" | "unknown";
+                        explanation: string;
+                    }[];
+                    gsaNotice: string;
+                    links: {
+                        name: string;
+                        /** Format: uri */
+                        url: string;
+                    }[];
+                    advisory: string;
+                };
+                vehicle: {
+                    make: string;
+                    model: string;
+                    year: number;
+                    trim: string | null;
+                    engine: string | null;
+                    transmission: string | null;
+                    body: string | null;
+                    drive: string | null;
+                    fuel: string | null;
+                    plant: string | null;
+                    buildCountry: string;
+                    /** @enum {string} */
+                    decodeConfidence: "high" | "medium" | "low";
+                };
+                titleBrand: {
+                    date: string;
+                    state: string;
+                    /** @enum {string} */
+                    brand: "clean" | "salvage" | "rebuilt" | "flood" | "fire" | "junk" | "other";
+                    source: string;
+                }[];
+                accidentDamage: {
+                    date: string;
+                    type: string;
+                    /** @enum {string} */
+                    severity: "minor" | "moderate" | "severe";
+                    area: string;
+                    source: string;
+                }[];
+                odometer: {
+                    readings: {
+                        date: string;
+                        value: number;
+                        /** @enum {string} */
+                        unit: "km" | "mi";
+                        valueKm: number;
+                        source: string;
+                    }[];
+                    summary: {
+                        latestValue: number | null;
+                        /** @enum {string|null} */
+                        latestUnit: "km" | "mi" | null;
+                        latestValueKm: number | null;
+                        rollbackFlag: boolean;
+                        rollbackNote?: string;
+                        mileageGapYears?: number;
+                    };
+                };
+                auctionSales: {
+                    date: string;
+                    house: string;
+                    location: string;
+                    priceUsd: number | null;
+                    conditionNotes: string | null;
+                    source: string;
+                }[];
+                theft: {
+                    date: string;
+                    status: string;
+                    source: string;
+                }[];
+                recalls: {
+                    campaign: string;
+                    date: string;
+                    remedyStatus: string;
+                    source: string;
+                }[];
+                ownership: {
+                    from: string;
+                    to: string | null;
+                    type: string;
+                    region: string;
+                }[];
+                coverage: {
+                    sourcesChecked: string[];
+                    countriesCovered: string[];
+                    notCovered: string[];
+                    displayRules: string;
+                    disclaimer: string;
+                };
+                cost: {
+                    providerCostUsd: number;
+                    /** @enum {string} */
+                    currency: "USD";
+                    calls: {
+                        provider: string;
+                        purpose: string;
+                        costUsd: number;
+                        durationMs: number;
+                        status: string;
+                        /** Format: date-time */
+                        calledAt: string;
+                    }[];
+                };
+            };
+            receipt: {
+                number: string;
+                orderRef: string;
+                /** Format: date-time */
+                issuedAt: string;
+                /** Format: date-time */
+                paidAt: string | null;
+                /** @enum {string|null} */
+                method: "MOBILE_MONEY" | "CARD" | null;
+                currency: string;
+                items: {
+                    description: string;
+                    amountPesewas: number;
+                }[];
+                totalPesewas: number;
+                company: {
+                    name: string;
+                    product: string;
+                    email: string;
+                };
+            };
         };
     };
     responses: never;
@@ -782,6 +1843,89 @@ export interface operations {
             };
         };
     };
+    AuthController_registerWithPassword: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PasswordRegisterDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthSessionDto"];
+                };
+            };
+        };
+    };
+    AuthController_loginWithPassword: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PasswordLoginDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthSessionDto"];
+                };
+            };
+            /** @description INVALID_CREDENTIALS when the email address or password is wrong. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AuthController_setPassword: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PasswordSetDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountProfileDto"];
+                };
+            };
+            /** @description Missing, expired or revoked session. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     AuthController_refresh: {
         parameters: {
             query?: never;
@@ -893,6 +2037,224 @@ export interface operations {
             };
             /** @description Missing, expired or revoked session. */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    OnboardingController_state: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OnboardingStateDto"];
+                };
+            };
+            /** @description Missing, expired or revoked buyer session. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    OnboardingController_selectCategory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OnboardingCategoryDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OnboardingStateDto"];
+                };
+            };
+            /** @description Missing, expired or revoked buyer session. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    OnboardingController_saveBio: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OnboardingBioDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OnboardingStateDto"];
+                };
+            };
+            /** @description Missing, expired or revoked buyer session. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description ACCOUNT_CONTACT_TAKEN: phone or email belongs to another account. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    OnboardingController_submitKyc: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OnboardingKycDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OnboardingStateDto"];
+                };
+            };
+            /** @description Missing, expired or revoked buyer session. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description KYC_REQUIRED, KYC_ALREADY_SUBMITTED or validation failure. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AdminKycController_list: {
+        parameters: {
+            query?: {
+                status?: "NOT_STARTED" | "IN_PROGRESS" | "PENDING_REVIEW" | "VERIFIED" | "REJECTED";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminKycListDto"];
+                };
+            };
+            /** @description UNAUTHENTICATED: no staff session cookie. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN: the staff role cannot access KYC. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AdminKycController_review: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["KycReviewDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminKycApplicantDto"];
+                };
+            };
+            /** @description UNAUTHENTICATED: no staff session cookie. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN: the staff role cannot access KYC. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description NOT_FOUND. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description KYC_REVIEW_INVALID: application is not pending review. */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -1193,6 +2555,79 @@ export interface operations {
             };
         };
     };
+    AdminController_transactions: {
+        parameters: {
+            query?: {
+                /** @description Public report id, VIN or gateway reference. */
+                q?: string;
+                status?: "INITIATED" | "PENDING" | "APPROVED" | "DECLINED" | "FAILED" | "REFUNDED";
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminTransactionListDto"];
+                };
+            };
+            /** @description UNAUTHENTICATED: no staff session cookie. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN: the staff role cannot read the console. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AdminController_activity: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminActivityListDto"];
+                };
+            };
+            /** @description UNAUTHENTICATED: no staff session cookie. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN: the staff role cannot read the console. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     AdminController_providers: {
         parameters: {
             query?: never;
@@ -1252,6 +2687,306 @@ export interface operations {
             };
             /** @description FORBIDDEN: the staff role cannot read the console. */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    OrdersController_list: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderListDto"];
+                };
+            };
+            /** @description UNAUTHENTICATED: sign in to see past orders. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    OrdersController_create: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description 8–120 safe characters unique per new order. */
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateOrderDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderSummaryDto"];
+                };
+            };
+            /** @description LOOKUP_NOT_FOUND. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description IDEMPOTENCY_CONFLICT or ORDER_STATE_INVALID: the check has no report to buy. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    OrdersController_pay: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PayOrderDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderPayResponseDto"];
+                };
+            };
+            /** @description ORDER_NOT_FOUND. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description ORDER_STATE_INVALID: the order cannot be paid in its current state. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    OrdersController_status: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderStatusResponseDto"];
+                };
+            };
+            /** @description ORDER_NOT_FOUND. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    WebhooksController_ngenius: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebhookAckDto"];
+                };
+            };
+            /** @description WEBHOOK_SIGNATURE_INVALID: missing or wrong secret header. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    WebhooksController_gtpay: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebhookAckDto"];
+                };
+            };
+            /** @description WEBHOOK_SIGNATURE_INVALID: missing or wrong signature header. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AdminOrdersController_reconcile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReconcileOrdersResponseDto"];
+                };
+            };
+            /** @description UNAUTHENTICATED: no staff session cookie. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN: the staff role cannot reconcile orders. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ReportsController_orderReport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportResponseDto"];
+                };
+            };
+            /** @description UNAUTHENTICATED: sign in to open this report. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description ORDER_NOT_FOUND or REPORT_NOT_FOUND. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description REPORT_NOT_READY: payment is confirmed and the report is still being prepared. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ReportsController_shared: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Access token from the report link. */
+                "x-rcc-report-token": string;
+            };
+            path: {
+                publicId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SharedReportResponseDto"];
+                };
+            };
+            /** @description REPORT_NOT_FOUND: unknown report or wrong token. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description SHARE_LINK_EXPIRED: the report retention window has closed. */
+            410: {
                 headers: {
                     [name: string]: unknown;
                 };

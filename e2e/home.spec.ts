@@ -24,7 +24,9 @@ test('desktop landing page tells the whole story and remembers the theme', async
   }
 
   await expect(page.getByText('VIN lookup. Vehicle history. Peace of mind.')).toBeVisible();
-  await expect(page.getByText('Full-report checkout is not yet available.')).toBeVisible();
+  await expect(
+    page.getByText('Full-report checkout now starts from the vehicle preview.'),
+  ).toBeVisible();
   await page.evaluate(async () => {
     const step = window.innerHeight * 0.6;
     for (let y = 0; y < document.body.scrollHeight; y += step) {
@@ -73,7 +75,13 @@ test('better decisions strip reveals with layered icons and honors reduced motio
   const order = await page.evaluate(() => {
     const itemsInStrip = [...document.querySelectorAll('.audience-reveal [data-audience]')];
     const animations = itemsInStrip.map((item) => {
-      const animation = item.getAnimations()[0];
+      const animation = item
+        .getAnimations()
+        .find(
+          (candidate) =>
+            candidate instanceof CSSAnimation &&
+            candidate.animationName.startsWith('audience-cycle-'),
+        );
       if (!animation) throw new Error('Audience animation is missing');
       return animation;
     });
@@ -256,7 +264,7 @@ test('company, offline and not-found pages render inside the shell', async ({ pa
     page.getByRole('heading', { name: 'Trust starts with being clear.' }),
   ).toBeVisible();
   await expect(
-    page.locator('.company-status').getByText(/Full-report checkout is not yet available/),
+    page.locator('.company-status').getByText(/full-report checkout\s+from the vehicle preview/),
   ).toBeVisible();
   await expect(page.getByRole('link', { name: 'Explore a VIN check' })).toBeVisible();
   await expectNoOverflow(page);

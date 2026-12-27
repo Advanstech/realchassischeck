@@ -8,14 +8,17 @@ import {
   CheckCircle2,
   ExternalLink,
   FileSearch,
+  Route,
   ShieldCheck,
 } from 'lucide-react';
 import Link from 'next/link';
 import { useState, type FormEvent } from 'react';
 import { AnansiCompanion } from '@/components/anansi-companion';
+import { CheckoutPanel } from '@/components/checkout-panel';
 import { CountryName } from '@/components/country-name';
 import { createLead, friendlyError, type PreviewPayload, type PreviewStatus } from '@/lib/api';
 import { formatMoney, formatPreviewExpiry } from '@/lib/lookup-utils';
+import { describeVerificationRoute } from '@/lib/routing';
 
 const statusCopy: Record<PreviewStatus, { title: string; body: string; chip: string }> = {
   records_found: {
@@ -112,6 +115,8 @@ function LeadForm({ sourceWanted, vin }: { readonly sourceWanted: string; readon
 export function PreviewView({ preview }: { readonly preview: PreviewPayload }) {
   const copy = statusCopy[preview.status];
   const recordsFound = preview.status === 'records_found';
+  // ORG-03, D-52: build country → region → verification system → source that answered.
+  const verificationRoute = describeVerificationRoute(preview);
   const showLead = preview.status === 'europe_referral' || preview.status === 'japan_not_covered';
   const sourceWanted = preview.status === 'europe_referral' ? 'europe' : 'japan';
   const StatusIcon =
@@ -128,7 +133,7 @@ export function PreviewView({ preview }: { readonly preview: PreviewPayload }) {
     <main className="inner-page" id="main">
       <section className="page-hero">
         <div className="container">
-          <Link href="/" className="back-link">
+          <Link href="/vin-check" className="back-link">
             <ArrowLeft size={16} /> Start another check
           </Link>
           <div className="page-hero-grid">
@@ -240,6 +245,44 @@ export function PreviewView({ preview }: { readonly preview: PreviewPayload }) {
             </section>
           ) : null}
 
+          {verificationRoute ? (
+            <section className="content-card route-card" aria-labelledby="verification-route">
+              <div className="card-heading">
+                <div>
+                  <span className="eyebrow">REGIONAL ROUTING</span>
+                  <h2 id="verification-route">Verification route</h2>
+                </div>
+                <Route size={25} aria-hidden="true" />
+              </div>
+              <ol className="route-steps">
+                <li>
+                  <span>Build country</span>
+                  <strong>
+                    <CountryName country={verificationRoute.country} />
+                  </strong>
+                </li>
+                <li>
+                  <span>Region</span>
+                  <strong>{verificationRoute.regionLabel}</strong>
+                </li>
+                <li>
+                  <span>Verification system</span>
+                  <strong>{verificationRoute.systemLabel}</strong>
+                </li>
+                <li>
+                  <span>Checked by</span>
+                  <strong>{verificationRoute.checkedLabel}</strong>
+                </li>
+              </ol>
+              <p className="route-note">
+                <span className={`route-chip ${verificationRoute.status}`}>
+                  {verificationRoute.statusLabel}
+                </span>
+                {verificationRoute.note}
+              </p>
+            </section>
+          ) : null}
+
           {recordsFound ? (
             <section className="content-card" aria-labelledby="record-summary">
               <div className="card-heading">
@@ -341,20 +384,13 @@ export function PreviewView({ preview }: { readonly preview: PreviewPayload }) {
                 </li>
               ))}
             </ul>
-            <button
-              type="button"
-              className="button red"
-              disabled
-              aria-describedby="checkout-status"
-            >
-              Checkout not yet available
-            </button>
-            <p id="checkout-status" className="checkout-note">
-              The API does not expose payments yet. No payment has been taken.
-            </p>
+            <CheckoutPanel
+              lookupPublicId={preview.publicId}
+              priceLabel={formatMoney(preview.price.amount, preview.price.currency)}
+            />
           </aside>
         ) : (
-          <Link href="/" className="button navy preview-retry">
+          <Link href="/vin-check" className="button navy preview-retry">
             Try another VIN <ArrowRight size={16} />
           </Link>
         )}

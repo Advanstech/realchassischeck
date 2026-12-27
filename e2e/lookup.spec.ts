@@ -36,10 +36,16 @@ test('records preview shows identity, price, coverage and replays after reload',
   );
   await expect(page.getByRole('heading', { name: '2003 Honda Accord' })).toBeVisible();
   await expect(page.getByText('GH₵149.00', { exact: true })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Checkout not yet available' })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Get the detailed report' })).toBeEnabled();
   await expect(page.getByText('This preview link expires 23 Dec 2026 at 12:00 PM GMT.')).toBeVisible();
   await expect(page.getByText('NMVTIS').first()).toBeVisible();
   await expect(page.getByText('Checked · 7')).toBeVisible();
+
+  const route = page.getByRole('region', { name: 'Verification route' });
+  await expect(route).toContainText('United States');
+  await expect(route).toContainText('North America');
+  await expect(route).toContainText('USA verification system');
+  await expect(route).toContainText('Connected');
   await capture(page, 'preview-records-360');
 
   await page.reload();
@@ -96,16 +102,26 @@ test('no-record result offers official tools and never checkout', async ({ page 
   );
   await expect(page.getByRole('heading', { name: 'Free official tools' })).toBeVisible();
   await expect(page.getByRole('link', { name: /NHTSA VIN decoder/ })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Checkout not yet available' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Get the detailed report' })).toHaveCount(0);
   await capture(page, 'preview-no-records-360');
 });
 
 test('European referral captures interest with an idempotency key', async ({ page }) => {
   const payload = previewVariant({
     status: 'europe_referral',
+    verificationRoute: {
+      country: 'Germany',
+      region: 'europe',
+      system: 'europe',
+      connected: false,
+      checkedSystem: 'usa',
+    },
     counts: {},
     totalRecords: 0,
-    coverage: [{ name: 'EU records source', country: 'Germany', status: 'not_covered' }],
+    coverage: [
+      { name: 'EU records source', country: 'Germany', status: 'not_covered' },
+      { name: 'VinAudit (USA)', country: 'United States', status: 'checked', records: 0 },
+    ],
   });
   let idempotencyKey = '';
   await page.route(POST_LOOKUP, (route) => json(route, payload, 201));
@@ -119,7 +135,10 @@ test('European referral captures interest with an idempotency key', async ({ pag
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(
     'This vehicle needs a European source.',
   );
-  await expect(page.getByRole('button', { name: 'Checkout not yet available' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Get the detailed report' })).toHaveCount(0);
+  const route = page.getByRole('region', { name: 'Verification route' });
+  await expect(route).toContainText('Europe verification system');
+  await expect(route).toContainText('USA fallback');
   await page.getByLabel('Email address or phone number').fill('buyer@example.com');
   await page.getByRole('button', { name: 'Notify me about this source' }).click();
   await expect(page.getByRole('status')).toContainText('Thanks — your interest is registered.');
@@ -129,15 +148,34 @@ test('European referral captures interest with an idempotency key', async ({ pag
 
 test('provider outage outcomes explain themselves and never offer checkout', async ({ page }) => {
   let status: 'provider_unavailable' | 'provider_error' = 'provider_unavailable';
+  const unanswered = {
+    country: 'United States',
+    region: 'north_america',
+    system: 'usa',
+    connected: true,
+    checkedSystem: null,
+  };
   await page.route(GET_PREVIEW, (route) =>
-    json(route, previewVariant({ status, counts: {}, totalRecords: 0, coverage: [] })),
+    json(
+      route,
+      previewVariant({
+        status,
+        verificationRoute: unanswered,
+        counts: {},
+        totalRecords: 0,
+        coverage: [],
+      }),
+    ),
   );
 
   await page.goto(`/preview/${PREVIEW_PUBLIC_ID}`);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(
     'The vehicle data provider is temporarily unavailable.',
   );
-  await expect(page.getByRole('button', { name: 'Checkout not yet available' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Get the detailed report' })).toHaveCount(0);
+  const route = page.getByRole('region', { name: 'Verification route' });
+  await expect(route).toContainText('Not checked');
+  await expect(route).toContainText('no payment has been taken');
   await capture(page, 'preview-provider-unavailable-360');
 
   status = 'provider_error';

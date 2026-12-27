@@ -18,8 +18,8 @@ const faqs = [
     a: 'No. Guests can run a free check without an account. You can also sign in securely with a one-time code sent to your phone or email to manage your buyer profile.',
   },
   {
-    q: 'Can I pay for a detailed report now?',
-    a: 'Full-report checkout is not yet available in this app. The preview shows the available records and report price, but it cannot collect a payment.',
+    q: 'Can I pay for a detailed report?',
+    a: 'Yes. On a preview with records found, choose “Get the detailed report”, add the phone number and email for the payment prompt and receipt, then pay with mobile money or card on the payment gateway’s secure page. Your order is only confirmed after the gateway tells us the payment succeeded.',
   },
   {
     q: 'Is every vehicle’s complete history available?',

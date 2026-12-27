@@ -1,6 +1,7 @@
 'use client';
 
 import { ArrowUpRight, Globe2, Menu, Moon, Sun, X } from 'lucide-react';
+import Image from 'next/image';
 import Link from 'next/link';
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { CountryFlag } from '@/components/country-name';
@@ -9,15 +10,22 @@ import { useAuth } from '@/lib/use-auth';
 
 const serverTheme = (): Theme => 'light';
 
-export function BrandLogo({ className = 'brand-logo' }: { readonly className?: string }) {
+export function BrandLogo({
+  className = 'brand-logo',
+  priority = false,
+}: {
+  readonly className?: string;
+  readonly priority?: boolean;
+}) {
   return (
-    // eslint-disable-next-line @next/next/no-img-element -- brand wordmark PNG sized by the design system
-    <img
+    <Image
       className={className}
       src="/logo-primary-900.png"
       alt="Real Chassis Check"
-      width="900"
-      height="267"
+      width={900}
+      height={267}
+      priority={priority}
+      sizes="(max-width: 480px) 175px, (max-width: 768px) 185px, 225px"
     />
   );
 }
@@ -51,9 +59,12 @@ function SiteHeader() {
       <header className="site-header">
         <div className="container header-inner">
           <Link href="/" aria-label="Real Chassis Check home" onClick={closeMenu}>
-            <BrandLogo />
+            <BrandLogo priority />
           </Link>
           <nav className={menu ? 'nav-links is-open' : 'nav-links'} aria-label="Main navigation">
+            <Link href="/vin-check" onClick={closeMenu}>
+              VIN check
+            </Link>
             <Link href="/#how-it-works" onClick={closeMenu}>
               How it works
             </Link>
@@ -120,7 +131,8 @@ function SiteFooter() {
         </Link>
       </footer>
       <div className="demo-notice">
-        Live free VIN checks and secure sign-in · Full-report checkout is not yet available.
+        Live free VIN checks and secure sign-in · Full-report checkout now starts from the
+        vehicle preview.
       </div>
     </>
   );

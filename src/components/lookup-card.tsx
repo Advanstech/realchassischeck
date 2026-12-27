@@ -23,7 +23,7 @@ import {
   type KeyboardEvent,
 } from 'react';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
-import { createLookup, friendlyError } from '@/lib/api';
+import { createLookup, friendlyError, type PreviewPayload } from '@/lib/api';
 import { vinCardScrollDelta } from '@/lib/scroll-focus';
 import {
   caretFromRawPosition,
@@ -33,7 +33,21 @@ import {
   validateVin,
 } from '@/lib/vin';
 
-export function LookupCard() {
+interface LookupCardProps {
+  readonly variant?: 'default' | 'immersive';
+  readonly navigateOnSuccess?: boolean;
+  readonly onLookupStart?: () => void;
+  readonly onLookupSuccess?: (preview: PreviewPayload) => void;
+  readonly onLookupError?: () => void;
+}
+
+export function LookupCard({
+  variant = 'default',
+  navigateOnSuccess = true,
+  onLookupStart,
+  onLookupSuccess,
+  onLookupError,
+}: LookupCardProps = {}) {
   const router = useRouter();
   const cardRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -43,9 +57,12 @@ export function LookupCard() {
   const [helpOpen, setHelpOpen] = useState(false);
   const lookup = useMutation({
     mutationFn: (identifier: string) => createLookup({ identifier, shippingFrom: 'not_sure' }),
+    onMutate: () => onLookupStart?.(),
     onSuccess: (preview) => {
-      router.push(`/preview/${preview.publicId}`);
+      onLookupSuccess?.(preview);
+      if (navigateOnSuccess) router.push(`/preview/${preview.publicId}`);
     },
+    onError: () => onLookupError?.(),
   });
   const displayVin = formatVinDisplay(vin);
 
@@ -200,7 +217,10 @@ export function LookupCard() {
       : '');
 
   return (
-    <div className="vin-card" ref={cardRef}>
+    <div
+      className={`vin-card${variant === 'immersive' ? ' vin-card-immersive' : ''}`}
+      ref={cardRef}
+    >
       <div className="vin-card-heading">
         <ShieldCheck size={20} aria-hidden="true" />
         <strong>Start with a free VIN check</strong>

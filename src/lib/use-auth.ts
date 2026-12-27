@@ -2,7 +2,14 @@
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ApiRequestError } from './api';
-import { fetchMe, hasSessionHint, refreshSession, signOut, signOutAll, type AuthAccount } from './auth';
+import {
+  fetchMe,
+  hasSessionHint,
+  refreshSession,
+  signOut,
+  signOutAll,
+  type AuthAccount,
+} from './auth';
 
 export const AUTH_QUERY_KEY = ['auth', 'session'] as const;
 
@@ -20,7 +27,7 @@ export async function loadSession(signal: AbortSignal): Promise<AuthAccount | nu
   } catch (error) {
     if (error instanceof ApiRequestError && error.status === 401) {
       try {
-        const session = await refreshSession(signal);
+        const session = await refreshSession();
         return session.user;
       } catch {
         return null;

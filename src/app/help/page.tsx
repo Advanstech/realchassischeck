@@ -53,7 +53,7 @@ export default function HelpPage() {
             >
               Get directions <Navigation size={16} aria-hidden="true" />
             </a>
-            <Link className="help-check-link" href="/#check">
+            <Link className="help-check-link" href="/vin-check">
               Start with a free VIN check <ArrowRight size={15} aria-hidden="true" />
             </Link>
           </div>
@@ -77,7 +77,7 @@ export default function HelpPage() {
               <div className="eyebrow">READY WHEN YOU ARE</div>
               <h2>Start with the vehicle’s VIN.</h2>
             </div>
-            <Link className="button red" href="/#check">
+            <Link className="button red" href="/vin-check">
               Check a VIN for free <ArrowRight size={18} aria-hidden="true" />
             </Link>
           </div>
