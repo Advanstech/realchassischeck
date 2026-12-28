@@ -13,7 +13,7 @@ import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { SiteShell } from '@/components/site-shell';
-import { friendlyError } from '@/lib/api';
+import { ApiRequestError, friendlyError } from '@/lib/api';
 import {
   MOBILE_MONEY_PROMPT_SECONDS,
   ORDER_POLL_INTERVAL_MS,
@@ -27,6 +27,7 @@ import {
 } from '@/lib/checkout';
 import { formatDateTime, formatMoney } from '@/lib/format';
 import { ORDER_STATUS_LABELS, ORDERS_QUERY_KEY } from '@/lib/orders';
+import { AUTH_QUERY_KEY, useRequiredBuyer } from '@/lib/use-auth';
 
 interface OutcomeCopy {
   readonly eyebrow: string;
@@ -202,6 +203,7 @@ function OrderStatusView({
 
   const data: OrderStatusResponse | undefined = status.data;
   const outcome = data ? checkoutOutcome(data) : null;
+  const sessionEnded = status.error instanceof ApiRequestError && status.error.status === 401;
 
   // A confirmed payment changes the buyer's order history; drop the cached list.
   useEffect(() => {
@@ -210,12 +212,27 @@ function OrderStatusView({
     }
   }, [outcome, queryClient]);
 
+  // The refresh token is gone: drop the cached account so the gate sends the buyer to sign in.
+  useEffect(() => {
+    if (sessionEnded) queryClient.setQueryData(AUTH_QUERY_KEY, null);
+  }, [sessionEnded, queryClient]);
+
   if (status.isPending) {
     return (
       <main className="container page-state" id="main" aria-live="polite">
         <div className="loading-mark" aria-hidden="true" />
         <h1>Checking your payment…</h1>
         <p>Waiting for the payment gateway to confirm your payment.</p>
+      </main>
+    );
+  }
+
+  if (sessionEnded) {
+    return (
+      <main className="container page-state" id="main" aria-live="polite">
+        <div className="loading-mark" aria-hidden="true" />
+        <h1>Taking you to sign in…</h1>
+        <p>Sign in to the buyer account that placed this order, then we will bring you back here.</p>
       </main>
     );
   }
@@ -348,10 +365,38 @@ export function CheckoutReturnView() {
   const params = useSearchParams();
   const rawOrder = params.get('order');
   const cancelled = params.get('cancelled') === '1';
+  const gate = useRequiredBuyer();
 
   return (
     <SiteShell>
-      {isOrderId(rawOrder) ? (
+      {gate.isPending || gate.isLocating ? (
+        <main className="container page-state" id="main" aria-live="polite">
+          <div className="loading-mark" aria-hidden="true" />
+          <h1>Checking your secure session…</h1>
+          <p>Confirming you are signed in before we check this payment.</p>
+        </main>
+      ) : gate.isRedirecting ? (
+        <main className="container page-state" id="main" aria-live="polite">
+          <div className="loading-mark" aria-hidden="true" />
+          <h1>Taking you to sign in…</h1>
+          <p>
+            Sign in to the buyer account that placed this order, then we will bring you straight
+            back here.
+          </p>
+        </main>
+      ) : !gate.account ? (
+        <main className="container page-state" id="main">
+          <RefreshCw size={36} aria-hidden="true" />
+          <span className="eyebrow">PAYMENT STATUS</span>
+          <h1>We couldn’t check your session.</h1>
+          <p role="alert">{friendlyError(gate.error, 'Check your connection and try again.')}</p>
+          <div className="state-actions">
+            <button type="button" className="button navy" onClick={() => void gate.refetch()}>
+              <RefreshCw size={16} /> Try again
+            </button>
+          </div>
+        </main>
+      ) : isOrderId(rawOrder) ? (
         <OrderStatusView orderId={rawOrder} cancelled={cancelled} />
       ) : (
         <main className="container page-state" id="main">

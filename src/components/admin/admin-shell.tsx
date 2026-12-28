@@ -1,15 +1,44 @@
 'use client';
 
-import { LogOut, ShieldCheck } from 'lucide-react';
+import {
+  Activity,
+  BadgeCheck,
+  ChartNoAxesCombined,
+  ClipboardList,
+  CreditCard,
+  ExternalLink,
+  LayoutDashboard,
+  LogOut,
+  Menu,
+  PlugZap,
+  Settings2,
+  ShieldCheck,
+  UsersRound,
+  X,
+  type LucideIcon,
+} from 'lucide-react';
+import { AnimatePresence, LazyMotion, domAnimation, m, useReducedMotion, useScroll, useSpring } from 'motion/react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { createContext, useContext, useEffect, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { BrandLogo } from '@/components/site-shell';
 import { adminNavFor } from '@/lib/admin';
 import { STAFF_ROLE_LABELS, type StaffUser } from '@/lib/staff';
 import { useStaff } from '@/lib/use-staff';
 
 const AdminStaffContext = createContext<StaffUser | null>(null);
+
+const NAV_ICONS: Readonly<Record<string, LucideIcon>> = {
+  '/admin': LayoutDashboard,
+  '/admin/orders': ClipboardList,
+  '/admin/kyc': BadgeCheck,
+  '/admin/transactions': CreditCard,
+  '/admin/providers': PlugZap,
+  '/admin/analytics': ChartNoAxesCombined,
+  '/admin/settings': Settings2,
+  '/admin/activity': Activity,
+  '/admin/staff': UsersRound,
+};
 
 /** The signed-in staff member, available on every console screen. */
 export function useAdminStaff(): StaffUser {
@@ -18,21 +47,34 @@ export function useAdminStaff(): StaffUser {
   return staff;
 }
 
-/**
- * Staff console shell (ACC-06). Every screen sits behind the staff session; the
- * navigation is filtered by the role's permissions, while the API stays the
- * authority on what each role may actually read or change.
- */
-export function AdminShell({ children }: { readonly children: ReactNode }) {
+/** Role-aware, responsive staff workspace with an audited session on every route. */
+export function AdminShell({ children, initialStaff }: { readonly children: ReactNode; readonly initialStaff?: StaffUser | null }) {
   const router = useRouter();
   const pathname = usePathname();
-  const { staff, isPending, isError, signOut, signOutAll, isSigningOut } = useStaff();
+  const { staff, isPending, isError, signOut, signOutAll, isSigningOut } = useStaff(initialStaff);
+  const [navOpen, setNavOpen] = useState(false);
+  const menuButton = useRef<HTMLButtonElement>(null);
+  const reduceMotion = useReducedMotion();
+  const { scrollYProgress } = useScroll();
+  const progress = useSpring(scrollYProgress, { stiffness: 180, damping: 28, mass: 0.25 });
 
   useEffect(() => {
     if (!isPending && !staff) {
       router.replace(`/admin/login?next=${encodeURIComponent(pathname || '/admin')}`);
     }
   }, [isPending, staff, router, pathname]);
+
+  useEffect(() => {
+    if (!navOpen) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setNavOpen(false);
+        menuButton.current?.focus();
+      }
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [navOpen]);
 
   if (isPending || !staff) {
     return (
@@ -43,11 +85,7 @@ export function AdminShell({ children }: { readonly children: ReactNode }) {
             <span className="eyebrow">STAFF CONSOLE</span>
             <h1>We couldn’t check your staff session.</h1>
             <p role="alert">Check your connection and try again.</p>
-            <div className="state-actions">
-              <Link href="/admin/login" className="button red">
-                Go to staff sign-in
-              </Link>
-            </div>
+            <div className="state-actions"><Link href="/admin/login" className="button red">Go to staff sign-in</Link></div>
           </>
         ) : (
           <>
@@ -61,6 +99,7 @@ export function AdminShell({ children }: { readonly children: ReactNode }) {
   }
 
   const nav = adminNavFor(staff);
+  const initials = (staff.name ?? staff.email).split(/\s+/).map((part) => part[0]).join('').slice(0, 2).toUpperCase();
 
   async function leave(allDevices: boolean) {
     try {
@@ -73,66 +112,72 @@ export function AdminShell({ children }: { readonly children: ReactNode }) {
 
   return (
     <AdminStaffContext.Provider value={staff}>
-      <div className="admin-shell">
-        <header className="admin-header">
-          <div className="container admin-header-inner">
-            <Link href="/admin" className="admin-brand" aria-label="Staff console home">
-              <BrandLogo />
-              <span className="admin-badge">Staff console</span>
-            </Link>
-            <div className="admin-header-actions">
-              <Link href="/" className="admin-site-link">
-                Buyer site
+      <LazyMotion features={domAnimation}>
+        <div className="admin-shell">
+          <m.div className="admin-scroll-progress" style={{ scaleX: progress }} aria-hidden="true" />
+          <aside className={`admin-sidebar${navOpen ? ' open' : ''}`} aria-label="Staff workspace" aria-hidden={!navOpen ? undefined : false}>
+            <div className="admin-sidebar-head">
+              <Link href="/admin" className="admin-brand" aria-label="Staff console home">
+                <BrandLogo />
+                <span className="admin-badge">Staff console</span>
               </Link>
-              <div className="admin-who">
-                <strong>{staff.name ?? staff.email}</strong>
-                <span className="pill neutral">{STAFF_ROLE_LABELS[staff.role]}</span>
-              </div>
-              <button
-                type="button"
-                className="button small secondary-button"
-                onClick={() => void leave(false)}
-                disabled={isSigningOut}
-              >
-                <LogOut size={14} /> {isSigningOut ? 'Signing out…' : 'Sign out'}
-              </button>
+              <button type="button" className="admin-nav-close" aria-label="Close navigation" onClick={() => { setNavOpen(false); menuButton.current?.focus(); }}><X size={20} /></button>
             </div>
+            <div className="admin-workspace-label"><span className="workspace-dot" /> Ghana operations <span>LIVE</span></div>
+            <nav className="admin-nav" id="admin-navigation" aria-label="Console sections">
+              <span className="admin-nav-section">Workspace</span>
+              {nav.map((item) => {
+                const active = pathname === item.href || (item.href !== '/admin' && Boolean(pathname?.startsWith(`${item.href}/`)));
+                const Icon = NAV_ICONS[item.href] ?? LayoutDashboard;
+                return (
+                  <Link key={item.href} href={item.href} className={active ? 'active' : undefined} aria-current={active ? 'page' : undefined} onClick={() => setNavOpen(false)}>
+                    <Icon size={17} strokeWidth={1.8} aria-hidden="true" /><span>{item.label}</span>{active ? <m.span layoutId="admin-active-nav" className="admin-active-mark" aria-hidden="true" /> : null}
+                  </Link>
+                );
+              })}
+            </nav>
+            <div className="admin-sidebar-bottom">
+              <div className="admin-who">
+                <span className="admin-avatar" aria-hidden="true">{initials}</span>
+                <div><strong>{staff.name ?? staff.email}</strong><span>{STAFF_ROLE_LABELS[staff.role]}</span></div>
+              </div>
+              <button type="button" className="admin-sidebar-signout" onClick={() => void leave(false)} disabled={isSigningOut}><LogOut size={15} /> {isSigningOut ? 'Signing out…' : 'Sign out'}</button>
+            </div>
+          </aside>
+          {navOpen ? <button type="button" className="admin-nav-scrim" aria-label="Close navigation" onClick={() => setNavOpen(false)} /> : null}
+
+          <div className="admin-workspace">
+            <header className="admin-header">
+              <div className="admin-header-inner">
+                <button ref={menuButton} type="button" className="admin-menu-button" aria-label="Open navigation" aria-controls="admin-navigation" aria-expanded={navOpen} onClick={() => setNavOpen(true)}><Menu size={20} /></button>
+                <div className="admin-header-context"><span>Real Chassis Check</span><strong>Operations workspace</strong></div>
+                <div className="admin-header-actions">
+                  <span className="admin-system-status"><i /> Systems operational</span>
+                  <Link href="/" className="admin-site-link">Buyer site <ExternalLink size={13} /></Link>
+                  <span className="admin-avatar admin-header-avatar" aria-hidden="true">{initials}</span>
+                </div>
+              </div>
+            </header>
+            <AnimatePresence mode="wait" initial={false}>
+              <m.main
+                className="admin-main"
+                id="main"
+                key={pathname}
+                initial={reduceMotion ? false : { opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={reduceMotion ? undefined : { opacity: 0, y: -6 }}
+                transition={{ duration: 0.22, ease: [0.2, 0, 0, 1] }}
+              >
+                {children}
+              </m.main>
+            </AnimatePresence>
+            <footer className="admin-footer">
+              <span><ShieldCheck size={14} /> Staff actions are role-based and recorded in the audit log.</span>
+              <button type="button" className="text-button" onClick={() => void leave(true)} disabled={isSigningOut}>{isSigningOut ? 'Signing out everywhere…' : 'Sign out of all console devices'}</button>
+            </footer>
           </div>
-          <nav className="container admin-nav" aria-label="Console sections">
-            {nav.map((item) => {
-              const active =
-                pathname === item.href ||
-                (item.href !== '/admin' && Boolean(pathname?.startsWith(`${item.href}/`)));
-              return (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  className={active ? 'active' : undefined}
-                  aria-current={active ? 'page' : undefined}
-                >
-                  {item.label}
-                </Link>
-              );
-            })}
-          </nav>
-        </header>
-        <main className="container admin-main" id="main">
-          {children}
-        </main>
-        <footer className="container admin-footer">
-          <span>
-            <ShieldCheck size={14} /> Staff actions are role-based and recorded in the audit log.
-          </span>
-          <button
-            type="button"
-            className="text-button"
-            onClick={() => void leave(true)}
-            disabled={isSigningOut}
-          >
-            {isSigningOut ? 'Signing out everywhere…' : 'Sign out of all console devices'}
-          </button>
-        </footer>
-      </div>
+        </div>
+      </LazyMotion>
     </AdminStaffContext.Provider>
   );
 }

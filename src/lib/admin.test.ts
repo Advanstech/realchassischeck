@@ -3,6 +3,7 @@ import {
   ADMIN_NAV,
   ADMIN_ORDER_STATES,
   ADMIN_QUERY_KEYS,
+  adminCsv,
   adminNavFor,
   adminOrderStateTone,
   kycStatusTone,
@@ -48,6 +49,8 @@ describe('console navigation by permission', () => {
       'KYC review',
       'Transactions',
       'Providers',
+      'Analytics',
+      'Settings',
       'Activity',
       'Staff',
     ]);
@@ -67,6 +70,8 @@ describe('console navigation by permission', () => {
       'KYC review',
       'Transactions',
       'Providers',
+      'Analytics',
+      'Settings',
       'Activity',
     ]);
 
@@ -113,6 +118,14 @@ describe('console status tones', () => {
   });
 });
 
+describe('console CSV exports', () => {
+  it('quotes every cell and escapes commas, quotes and newlines', () => {
+    expect(adminCsv([['Reference', 'Note'], ['RCC-1', 'Paid, "confirmed"\nNext line']])).toBe(
+      '"Reference","Note"\r\n"RCC-1","Paid, ""confirmed""\nNext line"',
+    );
+  });
+});
+
 describe('console query keys', () => {
   it('keeps filters and limits apart so cached lists never collide', () => {
     expect(ADMIN_QUERY_KEYS.orders()).toEqual([
@@ -140,6 +153,8 @@ describe('console query keys', () => {
     expect(ADMIN_QUERY_KEYS.activity()).toEqual(['admin', 'activity', 50]);
     expect(ADMIN_QUERY_KEYS.providers()).toEqual(['admin', 'providers']);
     expect(ADMIN_QUERY_KEYS.switches()).toEqual(['admin', 'switches']);
+    expect(ADMIN_QUERY_KEYS.analytics(30)).toEqual(['admin', 'analytics', 30]);
+    expect(ADMIN_QUERY_KEYS.settings()).toEqual(['admin', 'settings']);
     expect(ADMIN_QUERY_KEYS.kyc()).toEqual(['admin', 'kyc']);
     expect(ADMIN_QUERY_KEYS.staff()).toEqual(['admin', 'staff']);
   });

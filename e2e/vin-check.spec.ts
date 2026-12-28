@@ -114,6 +114,53 @@ test('mobile VIN page validates before lookup and submits the same clean VIN as 
   );
 });
 
+test('VIN location cards align with the container and reflow on mobile', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.goto('/vin-check');
+
+  const heading = page.locator('.vin-location-heading');
+  const list = page.locator('.vin-location-list');
+  const cards = list.locator('> li');
+  const section = page.locator('.vin-location-section');
+  await expect(cards).toHaveCount(3);
+  await list.scrollIntoViewIfNeeded();
+
+  const readLayout = () => list.evaluate((element) => {
+    const bounds = element.getBoundingClientRect();
+    return {
+      left: bounds.left,
+      right: bounds.right,
+      cards: Array.from(element.children).map((card) => {
+        const rect = card.getBoundingClientRect();
+        return { left: rect.left, right: rect.right, width: rect.width };
+      }),
+    };
+  });
+
+  const desktop = await readLayout();
+  const headingBox = await heading.boundingBox();
+  expect(headingBox).not.toBeNull();
+  expect(desktop.left).toBeCloseTo(headingBox?.x ?? -1, 1);
+  expect(desktop.right).toBeCloseTo((headingBox?.x ?? -1) + (headingBox?.width ?? 0), 1);
+  expect(new Set(desktop.cards.map((card) => Math.round(card.width))).size).toBe(1);
+  expect(desktop.cards[0]?.left).toBeCloseTo(desktop.left, 1);
+  expect(desktop.cards[2]?.right).toBeCloseTo(desktop.right, 1);
+  await expectNoOverflow(page);
+  await section.screenshot({ path: `${EVIDENCE_DIR}/vin-location-cards-desktop.png` });
+
+  await page.setViewportSize({ width: 360, height: 800 });
+  const mobile = await readLayout();
+  for (const card of mobile.cards) {
+    expect(card.left).toBeCloseTo(mobile.left, 1);
+    expect(card.right).toBeCloseTo(mobile.right, 1);
+  }
+  expect(await cards.evaluateAll((elements) =>
+    elements.every((element) => element.scrollWidth <= element.clientWidth),
+  )).toBe(true);
+  await expectNoOverflow(page);
+  await section.screenshot({ path: `${EVIDENCE_DIR}/vin-location-cards-360.png` });
+});
+
 test('mobile navigation opens and closes at the VIN check destination', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('button', { name: 'Open navigation' }).click();

@@ -17,8 +17,8 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import Link from 'next/link';
-import { useSearchParams } from 'next/navigation';
-import type { ReactNode } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { useEffect, type ReactNode } from 'react';
 import { CountryName } from '@/components/country-name';
 import { BrandLogo, SiteShell } from '@/components/site-shell';
 import { ApiRequestError, friendlyError } from '@/lib/api';
@@ -44,6 +44,7 @@ import {
   type Tone,
   type VerdictLevel,
 } from '@/lib/report';
+import { loginHref } from '@/lib/use-auth';
 
 type SectionMeta = (typeof REPORT_SECTIONS)[number];
 
@@ -647,7 +648,9 @@ function ReportDocument({ loaded }: { readonly loaded: LoadedReport }) {
 /** Report screen (RPT-02, RPT-09, RPT-11, PAY-12): buyer session or signed link. */
 export function ReportView({ reference }: { readonly reference: string }) {
   const searchParams = useSearchParams();
-  const route = resolveReportRoute(reference, searchParams.get('t'));
+  const token = searchParams.get('t');
+  const route = resolveReportRoute(reference, token);
+  const router = useRouter();
   const orderId = route.kind === 'order' ? route.orderId : null;
   const incomplete = route.kind === 'invalid' || (route.kind === 'shared' && route.token === null);
   const query = useQuery({
@@ -665,6 +668,18 @@ export function ReportView({ reference }: { readonly reference: string }) {
         ? REPORT_POLL_INTERVAL_MS
         : false,
   });
+
+  const signInRequired =
+    route.kind === 'order' &&
+    !query.isPending &&
+    query.error instanceof ApiRequestError &&
+    query.error.status === 401;
+  const reportPath = `/report/${encodeURIComponent(reference)}${token ? `?t=${encodeURIComponent(token)}` : ''}`;
+
+  // A buyer's order report needs a live session; send them to sign in and back here.
+  useEffect(() => {
+    if (signInRequired) router.replace(loginHref(reportPath));
+  }, [signInRequired, reportPath, router]);
 
   if (route.kind === 'invalid') {
     return (
@@ -759,6 +774,20 @@ export function ReportView({ reference }: { readonly reference: string }) {
     }
 
     if (status === 401) {
+      if (route.kind === 'order') {
+        return (
+          <SiteShell>
+            <main className="container page-state" id="main" aria-live="polite">
+              <div className="loading-mark" aria-hidden="true" />
+              <h1>Taking you to sign in…</h1>
+              <p>
+                Sign in to the buyer account that paid for this report, then we will bring you
+                straight back here.
+              </p>
+            </main>
+          </SiteShell>
+        );
+      }
       return (
         <SiteShell>
           <StateMain eyebrow="SIGN IN REQUIRED" title="Sign in to open this report.">
@@ -767,7 +796,7 @@ export function ReportView({ reference }: { readonly reference: string }) {
               to pay, or open the signed link we sent you.
             </p>
             <div className="state-actions">
-              <Link href="/login" className="button red">
+              <Link href={loginHref(reportPath)} className="button red">
                 Log in or create an account <ArrowRight size={16} />
               </Link>
               <Link href="/help" className="button navy">

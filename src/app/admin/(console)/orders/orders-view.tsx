@@ -1,7 +1,7 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
-import { Search, X } from 'lucide-react';
+import { Download, Search, X } from 'lucide-react';
 import Link from 'next/link';
 import { useState, type FormEvent } from 'react';
 import { useAdminStaff } from '@/components/admin/admin-shell';
@@ -11,6 +11,7 @@ import {
   ADMIN_ORDER_STATE_LABELS,
   ADMIN_QUERY_KEYS,
   adminOrderStateTone,
+  downloadAdminCsv,
   listAdminOrders,
   type AdminOrderState,
 } from '@/lib/admin';
@@ -52,12 +53,21 @@ export function AdminOrdersView() {
     setState(undefined);
   }
 
+  function exportCsv() {
+    if (!orders.data) return;
+    downloadAdminCsv('rcc-orders-visible.csv', [
+      ['Reference', 'Vehicle', 'VIN', 'Buyer', 'Contact', 'Method', 'Amount (pesewas)', 'Currency', 'State', 'Created at'],
+      ...orders.data.orders.map((order) => [order.publicRef, order.vehicle, order.vin, order.buyerName, order.contact, order.method, order.amountPesewas, order.currency, order.state, order.createdAt]),
+    ]);
+  }
+
   return (
     <>
       <AdminPageHead
         eyebrow="ORDERS"
         title="Orders"
         description="Every check started on Real Chassis Check, newest first. Open an order to see its payments and timeline."
+        actions={<button type="button" className="button small secondary-button" onClick={exportCsv} disabled={!orders.data}><Download size={14} /> Export visible CSV</button>}
       />
 
       <section className="content-card admin-card" aria-label="Order filters">

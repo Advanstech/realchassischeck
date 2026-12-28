@@ -1,5 +1,13 @@
 import { expect, test, type Page } from '@playwright/test';
-import { PREVIEW_PAYLOAD, PREVIEW_PUBLIC_ID, apiError, capture, json } from './helpers';
+import {
+  ACCOUNT,
+  PREVIEW_PAYLOAD,
+  PREVIEW_PUBLIC_ID,
+  apiError,
+  capture,
+  json,
+  mockBuyerSession,
+} from './helpers';
 
 const ORDER_ID = '0192f3a4-5b6c-7d8e-9f01-23456789abcd';
 const ORDER_REF = 'RCC-ORD-7K3M9QXA';
@@ -14,6 +22,9 @@ const POST_ORDERS = /\/api\/v1\/orders$/;
 const PAY_ORDER = new RegExp(`/api/v1/orders/${ORDER_ID}/pay$`);
 const ORDER_STATUS = /\/api\/v1\/orders\/[^/]+\/status$/;
 const MOCK_CHECKOUT = `/checkout/mock?order=${GATEWAY_ORDER_ID}&ref=${ORDER_REF}&rccOrder=${ORDER_ID}`;
+const BASE_URL = process.env.E2E_BASE_URL ?? 'http://localhost:3000';
+const LOGIN_NEXT = /\/api\/v1\/auth\/password\/login$/;
+const REFRESH = /\/api\/v1\/auth\/refresh$/;
 
 type OrderStatus =
   | 'CREATED'
@@ -82,16 +93,21 @@ async function openCheckoutForm(page: Page) {
   await expect(page.getByRole('form', { name: 'Report checkout' })).toBeVisible();
 }
 
+function signInUrl(next: string): string {
+  return `/login?next=${encodeURIComponent(next)}`;
+}
+
 test.describe('checkout on a desktop viewport', () => {
   test.use({ viewport: { width: 1280, height: 900 } });
 
-  test('a guest pays with mobile money through the simulated gateway', async ({ page }) => {
+  test('a signed-in buyer pays with mobile money through the simulated gateway', async ({ page }) => {
     let createCalls = 0;
     let createKey = '';
     let createBody: unknown = null;
     let payBody: unknown = null;
     let statusCalls = 0;
 
+    await mockBuyerSession(page);
     await openPreview(page);
     await page.route(POST_ORDERS, (route) => {
       createCalls += 1;
@@ -180,6 +196,7 @@ test.describe('checkout on a desktop viewport', () => {
 
   test('a pending mobile money payment asks for the prompt and counts down', async ({ page }) => {
     let statusCalls = 0;
+    await mockBuyerSession(page);
     await page.route(ORDER_STATUS, (route) => {
       statusCalls += 1;
       return json(
@@ -207,6 +224,7 @@ test.describe('checkout on a desktop viewport', () => {
   });
 
   test('cancelling at the gateway is a notice, never a confirmation', async ({ page }) => {
+    await mockBuyerSession(page);
     await page.route(ORDER_STATUS, (route) =>
       json(route, statusPayload({ status: 'PAYMENT_PENDING', paymentMethod: 'MOBILE_MONEY' })),
     );
@@ -225,6 +243,7 @@ test('card retry keeps one order and polls until the gateway confirms', async ({
   const payBodies: unknown[] = [];
   let statusCalls = 0;
 
+  await mockBuyerSession(page);
   await openPreview(page);
   await page.route(POST_ORDERS, (route) => {
     createCalls += 1;
@@ -311,6 +330,7 @@ const SETTLED_CASES: ReadonlyArray<{ readonly status: OrderStatus; readonly head
 test('settled outcomes explain the result and stop polling', async ({ page }) => {
   let current: OrderStatus = 'HELD';
   let statusCalls = 0;
+  await mockBuyerSession(page);
   await page.route(ORDER_STATUS, (route) => {
     statusCalls += 1;
     return json(route, statusPayload({ status: current, paymentMethod: 'CARD' }));
@@ -340,6 +360,7 @@ test('incomplete payment links explain themselves without calling the status API
   page,
 }) => {
   let statusCalls = 0;
+  await mockBuyerSession(page);
   await page.route(ORDER_STATUS, (route) => {
     statusCalls += 1;
     return json(route, statusPayload());
@@ -375,6 +396,7 @@ test('incomplete payment links explain themselves without calling the status API
 
 test('the simulated gateway only links back and never calls the order API', async ({ page }) => {
   let orderApiCalls = 0;
+  await mockBuyerSession(page);
   await page.route(/\/api\/v1\/orders/, (route) => {
     orderApiCalls += 1;
     return apiError(route, 500, 'The simulated gateway must not call the order API.');
@@ -392,4 +414,80 @@ test('the simulated gateway only links back and never calls the order API', asyn
   );
   await page.waitForTimeout(300);
   expect(orderApiCalls).toBe(0);
+});
+
+test('signed-out checkout sends the buyer to sign in and back to the open form', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  const previewPath = `/preview/${PREVIEW_PUBLIC_ID}`;
+  const returnPath = `${previewPath}#checkout`;
+  await page.route(POST_LOOKUP, (route) => json(route, PREVIEW_PAYLOAD, 201));
+  await page.route(GET_PREVIEW, (route) => json(route, PREVIEW_PAYLOAD));
+  await page.route(LOGIN_NEXT, async (route) => {
+    await page.context().addCookies([{ name: 'rcc_session', value: '1', url: BASE_URL }]);
+    return json(route, {
+      user: { ...ACCOUNT, isNew: false },
+      accessExpiresAt: '2026-12-28T13:00:00.000Z',
+      refreshExpiresAt: '2027-01-27T13:00:00.000Z',
+    });
+  });
+
+  await page.goto(previewPath);
+  await page.getByRole('button', { name: 'Get the detailed report' }).click();
+  await expect(page).toHaveURL(signInUrl(returnPath));
+  await expect(
+    page.getByRole('heading', { name: 'Sign in to your account', level: 1 }),
+  ).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Open an account' })).toHaveAttribute(
+    'href',
+    `/register?next=${encodeURIComponent(returnPath)}`,
+  );
+  await capture(page, 'checkout-signin-360');
+
+  await page.getByLabel('Email address').fill(EMAIL);
+  await page.getByLabel('Password', { exact: true }).fill('Secret123');
+  await page.getByRole('button', { name: 'Sign in with password' }).click();
+
+  await expect(page).toHaveURL(returnPath);
+  await expect(page.getByRole('form', { name: 'Report checkout' })).toBeVisible();
+  await expect(page.getByLabel('Email address', { exact: true })).toHaveValue(EMAIL);
+});
+
+test('guarded payment and workspace pages send signed-out visitors to sign in', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  const returnPath = `/checkout/return?order=${ORDER_ID}`;
+
+  await page.goto(returnPath);
+  await expect(page).toHaveURL(signInUrl(returnPath));
+  await expect(
+    page.getByRole('heading', { name: 'Sign in to your account', level: 1 }),
+  ).toBeVisible();
+  await capture(page, 'checkout-return-signin-360');
+
+  await page.goto(MOCK_CHECKOUT);
+  await expect(page).toHaveURL(signInUrl(MOCK_CHECKOUT));
+
+  await page.goto('/account');
+  await expect(page).toHaveURL(signInUrl('/account'));
+
+  await page.goto('/onboarding');
+  await expect(page).toHaveURL(signInUrl('/onboarding'));
+});
+
+test('a session that ends at payment sends the buyer back to sign in', async ({ page }) => {
+  await mockBuyerSession(page);
+  await page.route(REFRESH, (route) =>
+    apiError(route, 401, 'Your session has expired.', 'UNAUTHENTICATED'),
+  );
+  await openPreview(page);
+  await page.route(POST_ORDERS, (route) =>
+    apiError(route, 401, 'You need to sign in to continue.', 'UNAUTHENTICATED'),
+  );
+
+  await openCheckoutForm(page);
+  await page.getByLabel('Phone number', { exact: true }).fill(PHONE);
+  await page.getByLabel('Name on your mobile money wallet').fill('Ama Mensah');
+  await page.getByRole('checkbox', { name: /I agree to be contacted/ }).check();
+  await page.getByRole('button', { name: 'Pay GH₵149.00' }).click();
+
+  await expect(page).toHaveURL(signInUrl(`/preview/${PREVIEW_PUBLIC_ID}#checkout`));
 });

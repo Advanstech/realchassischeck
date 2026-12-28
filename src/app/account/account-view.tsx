@@ -14,14 +14,12 @@ import {
   RefreshCw,
   ShieldCheck,
   Smartphone,
-  UserRound,
 } from 'lucide-react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
 import { PasswordChecklist } from '@/components/password-checklist';
 import { SiteShell } from '@/components/site-shell';
-import { ApiRequestError, friendlyError } from '@/lib/api';
+import { friendlyError } from '@/lib/api';
 import { setPassword, signOut, signOutAll, updateProfile, type AuthAccount } from '@/lib/auth';
 import { evaluatePassword } from '@/lib/password';
 import { formatDateTime, formatMoney } from '@/lib/format';
@@ -39,7 +37,7 @@ import {
   orderStatusTone,
   type BuyerOrder,
 } from '@/lib/orders';
-import { AUTH_QUERY_KEY, loadSession } from '@/lib/use-auth';
+import { AUTH_QUERY_KEY, useRequiredBuyer } from '@/lib/use-auth';
 
 function ProfileForm({ account }: { readonly account: AuthAccount }) {
   const queryClient = useQueryClient();
@@ -367,17 +365,9 @@ function OrdersCard({
 }
 
 export function AccountView() {
-  const router = useRouter();
   const queryClient = useQueryClient();
-  const account = useQuery({
-    queryKey: AUTH_QUERY_KEY,
-    queryFn: ({ signal }) => loadSession(signal),
-    retry: false,
-    staleTime: 30_000,
-    refetchOnWindowFocus: false,
-    refetchOnReconnect: false,
-  });
-  const user = account.data ?? null;
+  const gate = useRequiredBuyer();
+  const user = gate.account;
 
   const onboarding = useQuery({
     queryKey: ONBOARDING_QUERY_KEY,
@@ -398,22 +388,23 @@ export function AccountView() {
     refetchOnReconnect: false,
   });
 
+  function leaveAfterSignOut() {
+    queryClient.clear();
+    // A full reload clears every cached buyer screen; a client-side push would
+    // race the session gate into a login redirect on this gated page.
+    // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+    window.location.assign('/');
+  }
   const logout = useMutation({
     mutationFn: signOut,
-    onSuccess: () => {
-      queryClient.removeQueries({ queryKey: ['auth'] });
-      router.push('/');
-    },
+    onSuccess: leaveAfterSignOut,
   });
   const logoutAll = useMutation({
     mutationFn: signOutAll,
-    onSuccess: () => {
-      queryClient.removeQueries({ queryKey: ['auth'] });
-      router.push('/');
-    },
+    onSuccess: leaveAfterSignOut,
   });
 
-  if (account.isPending) {
+  if (gate.isPending || gate.isLocating) {
     return (
       <SiteShell>
         <main className="container page-state" id="main" aria-live="polite">
@@ -425,39 +416,37 @@ export function AccountView() {
     );
   }
 
-  if (account.isError || !account.data) {
-    const unauthenticated =
-      account.data === null ||
-      (account.error instanceof ApiRequestError && account.error.status === 401);
+  if (gate.isRedirecting) {
+    return (
+      <SiteShell>
+        <main className="container page-state" id="main" aria-live="polite">
+          <div className="loading-mark" aria-hidden="true" />
+          <h1>Taking you to sign in…</h1>
+          <p>Sign in to open your buyer workspace, then we will bring you straight back here.</p>
+        </main>
+      </SiteShell>
+    );
+  }
+
+  if (gate.isError || !user) {
     return (
       <SiteShell>
         <main className="container page-state" id="main">
-          <UserRound size={36} />
+          <RefreshCw size={36} />
           <span className="eyebrow">BUYER WORKSPACE</span>
-          <h1>
-            {unauthenticated ? 'Sign in to open your account.' : 'We couldn’t load your account.'}
-          </h1>
-          <p role="alert">
-            {unauthenticated
-              ? 'Sign in with your email address and password, or with a one-time code sent to your email or phone.'
-              : friendlyError(account.error, 'Check your connection and try again.')}
-          </p>
+          <h1>We couldn’t load your account.</h1>
+          <p role="alert">{friendlyError(gate.error, 'Check your connection and try again.')}</p>
           <div className="state-actions">
-            <Link href="/login" className="button red">
-              Log in or create an account <ArrowRight size={16} />
-            </Link>
-            {!unauthenticated ? (
-              <button type="button" className="button navy" onClick={() => void account.refetch()}>
-                <RefreshCw size={16} /> Try again
-              </button>
-            ) : null}
+            <button type="button" className="button navy" onClick={() => void gate.refetch()}>
+              <RefreshCw size={16} /> Try again
+            </button>
           </div>
         </main>
       </SiteShell>
     );
   }
 
-  const currentUser = account.data;
+  const currentUser = user;
   const kycStatus = KYC_STATUS_LABELS[currentUser.kycStatus ?? 'NOT_STARTED'] ?? 'Not started';
   const accountType = (currentUser.accountType ?? 'REGISTERED').replaceAll('_', ' ');
   const category = categoryLabel(currentUser.category);

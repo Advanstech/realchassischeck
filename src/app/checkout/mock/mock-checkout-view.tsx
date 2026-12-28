@@ -1,10 +1,12 @@
 'use client';
 
-import { ArrowLeft, CircleCheck, XCircle } from 'lucide-react';
+import { ArrowLeft, CircleCheck, RefreshCw, XCircle } from 'lucide-react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { SiteShell } from '@/components/site-shell';
+import { friendlyError } from '@/lib/api';
 import { isOrderId } from '@/lib/checkout';
+import { useRequiredBuyer } from '@/lib/use-auth';
 
 /**
  * Simulated gateway page for the API's mock payment driver. The mock driver points
@@ -18,6 +20,52 @@ export function MockCheckoutView() {
   const rccOrder = params.get('rccOrder');
   const reference = params.get('ref');
   const gatewayOrder = params.get('order');
+  const gate = useRequiredBuyer();
+
+  if (gate.isPending || gate.isLocating) {
+    return (
+      <SiteShell>
+        <main className="container page-state" id="main" aria-live="polite">
+          <div className="loading-mark" aria-hidden="true" />
+          <h1>Checking your secure session…</h1>
+          <p>Confirming you are signed in before opening the payment page.</p>
+        </main>
+      </SiteShell>
+    );
+  }
+
+  if (gate.isRedirecting) {
+    return (
+      <SiteShell>
+        <main className="container page-state" id="main" aria-live="polite">
+          <div className="loading-mark" aria-hidden="true" />
+          <h1>Taking you to sign in…</h1>
+          <p>
+            Sign in to the buyer account that started this payment, then we will bring you straight
+            back here.
+          </p>
+        </main>
+      </SiteShell>
+    );
+  }
+
+  if (!gate.account) {
+    return (
+      <SiteShell>
+        <main className="container page-state" id="main">
+          <RefreshCw size={36} aria-hidden="true" />
+          <span className="eyebrow">SIMULATED GATEWAY</span>
+          <h1>We couldn’t check your session.</h1>
+          <p role="alert">{friendlyError(gate.error, 'Check your connection and try again.')}</p>
+          <div className="state-actions">
+            <button type="button" className="button navy" onClick={() => void gate.refetch()}>
+              <RefreshCw size={16} /> Try again
+            </button>
+          </div>
+        </main>
+      </SiteShell>
+    );
+  }
 
   if (!isOrderId(rccOrder)) {
     return (

@@ -1,6 +1,7 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
+import Link from 'next/link';
 import { useAdminStaff } from '@/components/admin/admin-shell';
 import { AdminError, AdminLoading, AdminPageHead, NoAccess } from '@/components/admin/states';
 import {
@@ -12,11 +13,7 @@ import {
 import { formatUsd } from '@/lib/format';
 import { staffCan } from '@/lib/staff';
 
-/**
- * Providers and feature switches (ADM-1). Both lists are read-only here: the API
- * exposes no write route yet, so the console reports state without pretending
- * to toggle it.
- */
+/** Provider health and switch state; audited changes are available in Settings. */
 export function AdminProvidersView() {
   const staff = useAdminStaff();
   const canRead = staffCan(staff, 'admin.read');
@@ -40,6 +37,7 @@ export function AdminProvidersView() {
         eyebrow="SYSTEM"
         title="Providers and switches"
         description="External provider health over the rolling window, and the feature switches currently stored in the database."
+        actions={<Link href="/admin/settings" className="button small secondary-button">Manage settings</Link>}
       />
 
       <section className="content-card admin-card" aria-labelledby="providers-table-title">
@@ -106,7 +104,7 @@ export function AdminProvidersView() {
         <div className="admin-card-head">
           <div>
             <h2 id="switches-table-title">Feature switches</h2>
-            <p>Read-only in the console. Changes ship through a reviewed migration.</p>
+            <p>Provider changes are available in Settings with a reason and an audit entry. Other rollout flags remain read-only.</p>
           </div>
         </div>
         {switches.isError ? (

@@ -49,7 +49,7 @@ import {
   type OnboardingKycInput,
   type OnboardingState,
 } from '@/lib/onboarding';
-import { AUTH_QUERY_KEY, loadSession } from '@/lib/use-auth';
+import { AUTH_QUERY_KEY, useRequiredBuyer } from '@/lib/use-auth';
 
 const STEPS = [
   { key: 'ACCOUNT_TYPE', label: 'Category' },
@@ -86,23 +86,24 @@ function stepIndex(step: OnboardingState['nextStep']): number {
 
 export function OnboardingView() {
   const queryClient = useQueryClient();
-  const account = useQuery({
-    queryKey: AUTH_QUERY_KEY,
-    queryFn: ({ signal }) => loadSession(signal),
-    retry: false,
-    staleTime: 30_000,
-    refetchOnWindowFocus: false,
-    refetchOnReconnect: false,
-  });
+  const gate = useRequiredBuyer();
+  const account = gate.account;
   const onboarding = useQuery({
     queryKey: ONBOARDING_QUERY_KEY,
     queryFn: ({ signal }) => getOnboardingState(signal),
-    enabled: Boolean(account.data),
+    enabled: Boolean(account),
     retry: false,
     staleTime: 15_000,
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
   });
+  const sessionExpired =
+    onboarding.error instanceof ApiRequestError && onboarding.error.status === 401;
+
+  // A dead session drops the cached account so the gate redirects to sign-in.
+  useEffect(() => {
+    if (sessionExpired) queryClient.setQueryData(AUTH_QUERY_KEY, null);
+  }, [sessionExpired, queryClient]);
 
   const nextStep = onboarding.data?.nextStep;
   const mainRef = useRef<HTMLDivElement | null>(null);
@@ -133,7 +134,7 @@ export function OnboardingView() {
     void queryClient.invalidateQueries({ queryKey: AUTH_QUERY_KEY });
   }
 
-  if (account.isPending) {
+  if (gate.isPending || gate.isLocating) {
     return (
       <SiteShell>
         <main className="container page-state" id="main" aria-live="polite">
@@ -145,27 +146,39 @@ export function OnboardingView() {
     );
   }
 
-  if (account.isError || !account.data) {
+  if (gate.isRedirecting || sessionExpired) {
+    return (
+      <SiteShell>
+        <main className="container page-state" id="main" aria-live="polite">
+          <div className="loading-mark" aria-hidden="true" />
+          <h1>Taking you to sign in…</h1>
+          <p>Sign in to finish setting up your account, then we will bring you straight back here.</p>
+        </main>
+      </SiteShell>
+    );
+  }
+
+  if (gate.isError || !account) {
     return (
       <SiteShell>
         <main className="container page-state" id="main">
           <UserRound size={36} />
           <span className="eyebrow">BUYER ONBOARDING</span>
-          <h1>Sign in to finish setting up your account.</h1>
+          <h1>We couldn’t check your session.</h1>
           <p role="alert">
-            {friendlyError(account.error, 'Your session could not be checked. Try again.')}
+            {friendlyError(gate.error, 'Your session could not be checked. Try again.')}
           </p>
           <div className="state-actions">
-            <Link href="/login" className="button red">
-              Log in or create an account <ArrowRight size={16} />
-            </Link>
+            <button type="button" className="button navy" onClick={() => void gate.refetch()}>
+              <RefreshCw size={16} /> Try again
+            </button>
           </div>
         </main>
       </SiteShell>
     );
   }
 
-  const user = account.data;
+  const user = account;
   const state = onboarding.data;
 
   return (
@@ -227,12 +240,7 @@ export function OnboardingView() {
                 <ShieldAlert size={26} />
                 <h2>We couldn’t load your onboarding</h2>
                 <p>
-                  {onboarding.error instanceof ApiRequestError && onboarding.error.status === 401
-                    ? 'Your session has ended. Sign in again to continue.'
-                    : friendlyError(
-                        onboarding.error,
-                        'Check your connection and try again.',
-                      )}
+                  {friendlyError(onboarding.error, 'Check your connection and try again.')}
                 </p>
                 <button
                   type="button"

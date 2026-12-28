@@ -14,7 +14,11 @@ const ADMIN_ORDER = /\/api\/v1\/admin\/orders\/[A-Z0-9-]+$/;
 const ADMIN_KYC = /\/api\/v1\/admin\/kyc(\?.*)?$/;
 const ADMIN_KYC_ONE = /\/api\/v1\/admin\/kyc\/[0-9a-f-]+$/;
 const ADMIN_PROVIDERS = /\/api\/v1\/admin\/providers$/;
+const ADMIN_TRANSACTIONS = /\/api\/v1\/admin\/transactions(\?.*)?$/;
 const ADMIN_SWITCHES = /\/api\/v1\/admin\/switches$/;
+const ADMIN_SWITCH = /\/api\/v1\/admin\/switches\/[a-z0-9._-]+$/i;
+const ADMIN_ANALYTICS = /\/api\/v1\/admin\/analytics(\?.*)?$/;
+const ADMIN_SETTINGS = /\/api\/v1\/admin\/settings$/;
 const ADMIN_ACTIVITY = /\/api\/v1\/admin\/activity(\?.*)?$/;
 
 type Permission =
@@ -192,6 +196,16 @@ async function installConsole(
   const staff = options.staff ?? SUPER_ADMIN;
   let signedIn = options.signedIn ?? true;
   let staffList: StaffFixture[] = [SUPER_ADMIN, SUPPORT_USER];
+  let settings = {
+    supportEmail: 'support@realchassischeck.com',
+    gsaNotice: 'Ghana import rules: confirm the age limit and inspection status before you buy. The GSA inspection guidance is reviewed by Resbec Pro.',
+    reportPrice: { amountPesewas: 14_900, currency: 'GHS' },
+  };
+  let switches = [
+    { key: 'live_payments', enabled: true, description: 'Send real charges to the payment gateway.' },
+    { key: 'provider.vinaudit', enabled: true, description: 'VinAudit vehicle records.' },
+    { key: 'growth_referrals', enabled: false, description: null },
+  ];
   const orders = [
     order(),
     order({
@@ -351,6 +365,9 @@ async function installConsole(
     return json(route, { applicants: kycApplicants, counts, total: kycApplicants.length });
   });
 
+  await page.route(ADMIN_TRANSACTIONS, (route) =>
+    json(route, { transactions: orderDetail(ORDER_REF).transactions, total: 1 }),
+  );
   await page.route(ADMIN_PROVIDERS, (route) =>
     json(route, {
       providers: [
@@ -368,18 +385,41 @@ async function installConsole(
       windowMinutes: 1440,
     }),
   );
-  await page.route(ADMIN_SWITCHES, (route) =>
-    json(route, {
-      switches: [
-        {
-          key: 'live_payments',
-          enabled: true,
-          description: 'Send real charges to the payment gateway.',
-        },
-        { key: 'growth_referrals', enabled: false, description: null },
-      ],
-    }),
-  );
+  await page.route(ADMIN_SWITCH, async (route) => {
+    const key = decodeURIComponent(route.request().url().split('/').pop() ?? '');
+    const current = switches.find((item) => item.key === key);
+    if (!current) return apiError(route, 404, 'Switch not found.', 'NOT_FOUND');
+    const body = route.request().postDataJSON() as { enabled: boolean; reason: string };
+    const updated = { ...current, enabled: body.enabled };
+    switches = switches.map((item) => item.key === key ? updated : item);
+    return json(route, updated);
+  });
+  await page.route(ADMIN_SWITCHES, (route) => json(route, { switches }));
+  await page.route(ADMIN_ANALYTICS, (route) => {
+    const days = Number(new URL(route.request().url()).searchParams.get('days') ?? 14);
+    const daily = Array.from({ length: days }, (_, index) => ({
+      date: `2026-12-${String(index + 1).padStart(2, '0')}`,
+      orders: index % 4 === 0 ? 4 : 2,
+      paid: index % 4 === 0 ? 3 : 1,
+      delivered: index % 4 === 0 ? 2 : 1,
+      revenuePesewas: index % 4 === 0 ? 44_700 : 14_900,
+    }));
+    const orders = daily.reduce((sum, day) => sum + day.orders, 0);
+    const paid = daily.reduce((sum, day) => sum + day.paid, 0);
+    const delivered = daily.reduce((sum, day) => sum + day.delivered, 0);
+    const revenuePesewas = daily.reduce((sum, day) => sum + day.revenuePesewas, 0);
+    return json(route, {
+      windowDays: days, currency: 'GHS', generatedAt: '2026-12-28T12:00:00.000Z', daily,
+      totals: { orders, paid, delivered, revenuePesewas, providerCostUsd: paid * 3.5, conversionRate: paid / orders, averageRevenuePesewas: Math.round(revenuePesewas / paid) },
+    });
+  });
+  await page.route(ADMIN_SETTINGS, (route) => {
+    if (route.request().method() === 'PATCH') {
+      const body = route.request().postDataJSON() as { supportEmail?: string; gsaNotice?: string };
+      settings = { ...settings, ...body };
+    }
+    return json(route, settings);
+  });
   await page.route(ADMIN_ACTIVITY, (route) =>
     json(route, {
       activity: [
@@ -453,6 +493,7 @@ test('staff sign-in redirects to the requested screen and the console reads orde
   ).toHaveText('3');
   await expect(page.getByText('DVLA Ghana')).toBeVisible();
   await expect(page.getByText('Newest 2 of 8 orders.')).toBeVisible();
+  await expect(page.locator('.admin-command-stage')).toHaveCSS('background-image', /gradient/);
   await capture(page, 'admin-overview-desktop');
 });
 
@@ -482,12 +523,19 @@ test('KYC review approves an applicant and staff management creates an account',
   await expect(
     page.getByLabel('Status for admin@realchassischeck.com', { exact: true }),
   ).toBeDisabled();
+  await page.waitForLoadState('networkidle');
 
   await page.getByLabel('Full name', { exact: true }).fill('Kofi Adjei');
   await page.getByLabel('Work email', { exact: true }).fill('kofi@realchassischeck.com');
   await page.getByLabel('Role', { exact: true }).selectOption('OPERATIONS');
   await page.getByLabel('Initial password', { exact: true }).fill('LongEnoughPass123');
+  await expect(page.getByLabel('Full name', { exact: true })).toHaveValue('Kofi Adjei');
+  await expect(page.getByLabel('Role', { exact: true })).toHaveValue('OPERATIONS');
+  const createdResponse = page.waitForResponse(
+    (response) => response.url().endsWith('/api/v1/staff/users') && response.request().method() === 'POST',
+  );
   await page.getByRole('button', { name: 'Create staff account' }).click();
+  await createdResponse;
   await expect(page.getByRole('status')).toContainText(
     'Staff account created for kofi@realchassischeck.com (Operations).',
   );
@@ -506,7 +554,12 @@ test('a support role only sees permitted sections and gets a clear refusal on st
   await expect(
     page.getByRole('heading', { name: 'You don’t have access to this screen', level: 1 }),
   ).toBeVisible();
+  await page.getByRole('button', { name: 'Open navigation' }).click();
   const nav = page.getByRole('navigation', { name: 'Console sections' });
+  await expect(nav.getByRole('link', { name: 'Orders', exact: true })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('button', { name: 'Open navigation' })).toBeFocused();
+  await page.getByRole('button', { name: 'Open navigation' }).click();
   await expect(nav.getByRole('link', { name: 'Staff', exact: true })).toHaveCount(0);
   await expect(nav.getByRole('link', { name: 'Orders', exact: true })).toBeVisible();
   await expectNoOverflow(page);
@@ -517,6 +570,72 @@ test('a support role only sees permitted sections and gets a clear refusal on st
   await expect(page.getByRole('heading', { name: 'KYC queue' })).toBeVisible();
   await expectNoOverflow(page);
   await capture(page, 'admin-overview-360');
+});
+
+test('analytics and audited settings work on desktop and 360 px', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await installConsole(page);
+  await page.goto('/admin/analytics');
+  await expect(page.getByRole('heading', { name: 'Business analytics', level: 1 })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Daily performance' })).toBeVisible();
+  await expect(page.getByText('Net order revenue')).toBeVisible();
+  await capture(page, 'admin-analytics-desktop');
+  await page.getByRole('button', { name: 'Last 7 days' }).click();
+  await expect(page.locator('.admin-chart-day')).toHaveCount(7);
+  await page.goto('/admin/settings');
+  await expect(page.getByRole('heading', { name: 'Settings and controls', level: 1 })).toBeVisible();
+  await capture(page, 'admin-settings-desktop');
+
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/admin/analytics');
+  await expect(page.locator('.admin-chart-day')).toHaveCount(14);
+  await expectNoOverflow(page);
+  await capture(page, 'admin-analytics-360');
+
+  await page.getByRole('button', { name: 'Open navigation' }).click();
+  await page.getByRole('navigation', { name: 'Console sections' }).getByRole('link', { name: 'Settings', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Settings and controls', level: 1 })).toBeVisible();
+  await page.getByLabel('Support email').fill('help@realchassischeck.com');
+  await page.getByRole('button', { name: 'Save settings' }).click();
+  await expect(page.getByRole('status')).toContainText('Settings saved and added to the audit log.');
+  await page.getByRole('button', { name: 'Turn off', exact: true }).click();
+  await page.getByLabel('Reason for change').fill('Scheduled provider incident test');
+  await page.getByRole('button', { name: 'Confirm change' }).click();
+  await expect(page.locator('.settings-switch-list li', { hasText: 'provider.vinaudit' })).toContainText('Disabled');
+  await expectNoOverflow(page);
+  await capture(page, 'admin-settings-360');
+});
+
+test('every admin workspace stays responsive at 360 px', async ({ page }) => {
+  await installConsole(page);
+  const routes = [
+    { path: '/admin/orders', heading: 'Orders', name: 'admin-orders', desktop: false },
+    { path: `/admin/orders/${ORDER_REF}`, heading: ORDER_REF, name: 'admin-order-detail', desktop: false },
+    { path: '/admin/kyc', heading: 'KYC review', name: 'admin-kyc', desktop: false },
+    { path: '/admin/transactions', heading: 'Transactions', name: 'admin-transactions', desktop: true },
+    { path: '/admin/providers', heading: 'Providers and switches', name: 'admin-providers', desktop: true },
+    { path: '/admin/activity', heading: 'Staff activity', name: 'admin-activity', desktop: true },
+    { path: '/admin/staff', heading: 'Staff accounts', name: 'admin-staff', desktop: false },
+  ];
+
+  for (const route of routes) {
+    if (route.desktop) {
+      await page.setViewportSize({ width: 1280, height: 900 });
+      await page.emulateMedia({ reducedMotion: 'no-preference' });
+      await page.goto(route.path);
+      await expect(page.getByRole('heading', { name: route.heading, level: 1 })).toBeVisible();
+      await expect(page.locator('.admin-sidebar')).toHaveCSS('position', 'fixed');
+      await expect(page.locator('.admin-header')).toHaveCSS('position', 'sticky');
+      await capture(page, `${route.name}-desktop`);
+    }
+
+    await page.setViewportSize({ width: 360, height: 800 });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.goto(route.path);
+    await expect(page.getByRole('heading', { name: route.heading, level: 1 })).toBeVisible();
+    await capture(page, `${route.name}-360`);
+  }
 });
 
 test('staff sign-in fits 360 px', async ({ page }) => {

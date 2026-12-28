@@ -6,6 +6,9 @@ export const EVIDENCE_DIR = path.join(process.cwd(), '..', 'docs', 'evidence', '
 
 export const PREVIEW_PUBLIC_ID = 'RCC-TEST2345';
 
+const BASE_URL = process.env.E2E_BASE_URL ?? 'http://localhost:3000';
+const AUTH_ME = /\/api\/v1\/auth\/me$/;
+
 export const ACCOUNT = {
   id: '11111111-1111-4111-8111-111111111111',
   role: 'BUYER',
@@ -86,6 +89,12 @@ export async function expectNoOverflow(page: Page) {
 
 export async function capture(page: Page, name: string, fullPage = true, resetScroll = true) {
   await mkdir(EVIDENCE_DIR, { recursive: true });
+  const adminMain = page.locator('main.admin-main');
+  if (await adminMain.count()) await expect(adminMain).toHaveCSS('opacity', '1');
+  await page.evaluate(async () => {
+    await document.fonts.ready;
+    await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+  });
   await expectNoOverflow(page);
   if (resetScroll) {
     // Full-page evidence should start at the document origin, not a sticky header's
@@ -112,4 +121,18 @@ export function json(route: Route, body: unknown, status = 200) {
 
 export function apiError(route: Route, status: number, message: string, code = 'REQUEST_FAILED') {
   return json(route, { code, message, correlationId: 'e2e' }, status);
+}
+
+/**
+ * Seeds a signed-in buyer for a mocked test: the readable `rcc_session=1` hint
+ * cookie the real API sets alongside the HttpOnly session cookies, plus the
+ * `/auth/me` profile the buyer gates read.
+ */
+export async function mockBuyerSession(
+  page: Page,
+  account: Record<string, unknown> = ACCOUNT,
+): Promise<Record<string, unknown>> {
+  await page.context().addCookies([{ name: 'rcc_session', value: '1', url: BASE_URL }]);
+  await page.route(AUTH_ME, (route) => json(route, account));
+  return account;
 }

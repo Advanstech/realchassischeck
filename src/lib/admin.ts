@@ -22,6 +22,10 @@ export type AdminProviderList = components['schemas']['AdminProviderListDto'];
 export type AdminProvider = AdminProviderList['providers'][number];
 export type AdminSwitchList = components['schemas']['AdminSwitchListDto'];
 export type AdminSwitch = AdminSwitchList['switches'][number];
+export type AdminAnalytics = components['schemas']['AdminAnalyticsDto'];
+export type AdminSettings = components['schemas']['AdminSettingsDto'];
+export type AdminSettingsUpdate = components['schemas']['AdminSettingsUpdateDto'];
+export type AdminSwitchUpdate = components['schemas']['AdminSwitchUpdateDto'];
 export type AdminKycList = components['schemas']['AdminKycListDto'];
 export type AdminKycApplicant = AdminKycList['applicants'][number];
 export type KycReviewInput = components['schemas']['KycReviewDto'];
@@ -89,6 +93,8 @@ export const ADMIN_NAV: readonly AdminNavItem[] = [
   { href: '/admin/kyc', label: 'KYC review', permission: 'kyc.read' },
   { href: '/admin/transactions', label: 'Transactions', permission: 'orders.read' },
   { href: '/admin/providers', label: 'Providers', permission: 'admin.read' },
+  { href: '/admin/analytics', label: 'Analytics', permission: 'admin.read' },
+  { href: '/admin/settings', label: 'Settings', permission: 'admin.read' },
   { href: '/admin/activity', label: 'Activity', permission: 'admin.read' },
   { href: '/admin/staff', label: 'Staff', permission: 'staff.manage' },
 ];
@@ -138,6 +144,8 @@ export const ADMIN_QUERY_KEYS = {
   activity: (limit?: number) => ['admin', 'activity', limit ?? 50] as const,
   providers: () => ['admin', 'providers'] as const,
   switches: () => ['admin', 'switches'] as const,
+  analytics: (days = 14) => ['admin', 'analytics', days] as const,
+  settings: () => ['admin', 'settings'] as const,
   kyc: () => ['admin', 'kyc'] as const,
   staff: () => ['admin', 'staff'] as const,
 };
@@ -230,6 +238,72 @@ export function listAdminSwitches(signal?: AbortSignal): Promise<AdminSwitchList
     if (error !== undefined || !data) throw requestError(response, error);
     return data;
   });
+}
+
+export function getAdminAnalytics(days = 14, signal?: AbortSignal): Promise<AdminAnalytics> {
+  return withStaffRefresh(async () => {
+    const { data, error, response } = await client.GET('/api/v1/admin/analytics', {
+      params: { query: { days } },
+      headers: correlation(),
+      signal,
+    });
+    if (error !== undefined || !data) throw requestError(response, error);
+    return data;
+  });
+}
+
+export function getAdminSettings(signal?: AbortSignal): Promise<AdminSettings> {
+  return withStaffRefresh(async () => {
+    const { data, error, response } = await client.GET('/api/v1/admin/settings', {
+      headers: correlation(),
+      signal,
+    });
+    if (error !== undefined || !data) throw requestError(response, error);
+    return data;
+  });
+}
+
+export function updateAdminSettings(input: AdminSettingsUpdate): Promise<AdminSettings> {
+  return withStaffRefresh(async () => {
+    const { data, error, response } = await client.PATCH('/api/v1/admin/settings', {
+      body: input,
+      headers: correlation(),
+    });
+    if (error !== undefined || !data) throw requestError(response, error);
+    return data;
+  });
+}
+
+export function updateAdminSwitch(key: string, input: AdminSwitchUpdate): Promise<AdminSwitch> {
+  return withStaffRefresh(async () => {
+    const { data, error, response } = await client.PATCH('/api/v1/admin/switches/{key}', {
+      params: { path: { key } },
+      body: input,
+      headers: correlation(),
+    });
+    if (error !== undefined || !data) throw requestError(response, error);
+    return data;
+  });
+}
+
+/** CSV is generated from the rows on screen; the action label makes that scope explicit. */
+export function adminCsv(rows: ReadonlyArray<ReadonlyArray<string | number | null | undefined>>): string {
+  return rows.map((row) => row.map((value) => {
+    const text = value === null || value === undefined ? '' : String(value);
+    return `"${text.replaceAll('"', '""')}"`;
+  }).join(',')).join('\r\n');
+}
+
+export function downloadAdminCsv(
+  filename: string,
+  rows: ReadonlyArray<ReadonlyArray<string | number | null | undefined>>,
+): void {
+  const url = URL.createObjectURL(new Blob([adminCsv(rows)], { type: 'text/csv;charset=utf-8' }));
+  const anchor = document.createElement('a');
+  anchor.href = url;
+  anchor.download = filename;
+  anchor.click();
+  URL.revokeObjectURL(url);
 }
 
 export function listKycApplicants(status?: KycStatus, signal?: AbortSignal): Promise<AdminKycList> {

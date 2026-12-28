@@ -468,6 +468,58 @@ export interface paths {
         patch: operations["StaffUsersController_update"];
         trace?: never;
     };
+    "/api/v1/admin/analytics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Daily orders, payment conversion, delivery and revenue analytics */
+        get: operations["AdminController_analytics"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Buyer-facing support, import notice and report price settings */
+        get: operations["AdminController_settings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update support email or Ghana import notice with an audit entry */
+        patch: operations["AdminController_updateSettings"];
+        trace?: never;
+    };
+    "/api/v1/admin/switches/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Enable or disable a provider switch with a required reason */
+        patch: operations["AdminController_updateSwitch"];
+        trace?: never;
+    };
     "/api/v1/admin/orders": {
         parameters: {
             query?: never;
@@ -580,7 +632,7 @@ export interface paths {
         /** Orders attached to the signed-in buyer, newest first (ACC-02) */
         get: operations["OrdersController_list"];
         put?: never;
-        /** Create an order from a preview; idempotent on the Idempotency-Key */
+        /** Create an order from a preview for the signed-in buyer; idempotent on the Idempotency-Key */
         post: operations["OrdersController_create"];
         delete?: never;
         options?: never;
@@ -597,7 +649,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Start a hosted payment at the gateway and return the checkout URL */
+        /** Start a hosted payment for the signed-in buyer’s order and return the checkout URL */
         post: operations["OrdersController_pay"];
         delete?: never;
         options?: never;
@@ -612,7 +664,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Poll payment status; only a server-confirmed payment is PAID */
+        /** Poll payment status for the signed-in buyer’s order; only a server-confirmed payment is PAID */
         get: operations["OrdersController_status"];
         put?: never;
         post?: never;
@@ -1111,6 +1163,52 @@ export interface components {
             role?: "SUPER_ADMIN" | "OPERATIONS" | "FINANCE" | "SUPPORT";
             /** @enum {string} */
             status?: "ACTIVE" | "SUSPENDED";
+        };
+        AdminAnalyticsDto: {
+            windowDays: number;
+            currency: string;
+            /** Format: date-time */
+            generatedAt: string;
+            totals: {
+                orders: number;
+                paid: number;
+                delivered: number;
+                revenuePesewas: number;
+                providerCostUsd: number;
+                conversionRate: number;
+                averageRevenuePesewas: number;
+            };
+            daily: {
+                /** Format: date */
+                date: string;
+                orders: number;
+                paid: number;
+                delivered: number;
+                revenuePesewas: number;
+            }[];
+        };
+        AdminSettingsDto: {
+            /** Format: email */
+            supportEmail: string;
+            gsaNotice: string;
+            reportPrice: {
+                amountPesewas: number;
+                currency: string;
+            };
+        };
+        AdminSettingsUpdateDto: {
+            /** Format: email */
+            supportEmail?: string;
+            gsaNotice?: string;
+        };
+        AdminSwitchUpdateDto: {
+            enabled: boolean;
+            reason: string;
+        };
+        AdminSwitchDto: {
+            key: string;
+            enabled: boolean;
+            description: string | null;
         };
         AdminOrderListDto: {
             orders: {
@@ -2617,6 +2715,150 @@ export interface operations {
             };
         };
     };
+    AdminController_analytics: {
+        parameters: {
+            query?: {
+                days?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminAnalyticsDto"];
+                };
+            };
+            /** @description UNAUTHENTICATED: no staff session cookie. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN: the staff role cannot read the console. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AdminController_settings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminSettingsDto"];
+                };
+            };
+            /** @description UNAUTHENTICATED: no staff session cookie. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN: the staff role cannot read the console. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AdminController_updateSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdminSettingsUpdateDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminSettingsDto"];
+                };
+            };
+            /** @description UNAUTHENTICATED: no staff session cookie. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN: the staff role cannot read the console. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AdminController_updateSwitch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdminSwitchUpdateDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminSwitchDto"];
+                };
+            };
+            /** @description UNAUTHENTICATED: no staff session cookie. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN: the staff role cannot read the console. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     AdminController_list: {
         parameters: {
             query?: {
@@ -2855,7 +3097,7 @@ export interface operations {
                     "application/json": components["schemas"]["OrderListDto"];
                 };
             };
-            /** @description UNAUTHENTICATED: sign in to see past orders. */
+            /** @description UNAUTHENTICATED: sign in to continue. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -2887,6 +3129,13 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["OrderSummaryDto"];
                 };
+            };
+            /** @description UNAUTHENTICATED: sign in to continue. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description LOOKUP_NOT_FOUND. */
             404: {
@@ -2927,6 +3176,13 @@ export interface operations {
                     "application/json": components["schemas"]["OrderPayResponseDto"];
                 };
             };
+            /** @description UNAUTHENTICATED: sign in to continue. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description ORDER_NOT_FOUND. */
             404: {
                 headers: {
@@ -2961,6 +3217,13 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["OrderStatusResponseDto"];
                 };
+            };
+            /** @description UNAUTHENTICATED: sign in to continue. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description ORDER_NOT_FOUND. */
             404: {

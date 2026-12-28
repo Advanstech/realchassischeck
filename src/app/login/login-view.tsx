@@ -13,7 +13,7 @@ import {
   Smartphone,
 } from 'lucide-react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import {
   useEffect,
   useRef,
@@ -29,6 +29,7 @@ import { friendlyError } from '@/lib/api';
 import {
   loginWithPassword,
   requestOtp,
+  safeNextPath,
   verifyOtp,
   type AuthSession,
   type OtpChallenge,
@@ -48,6 +49,8 @@ const EMPTY_PIN: readonly string[] = Array<string>(PIN_LENGTH).fill('');
 export function LoginView() {
   const router = useRouter();
   const queryClient = useQueryClient();
+  const searchParams = useSearchParams();
+  const next = safeNextPath(searchParams.get('next') ?? undefined, '');
   const [mode, setMode] = useState<SignInMode>('password');
   const [contact, setContact] = useState('');
   const [password, setPassword] = useState('');
@@ -89,6 +92,11 @@ export function LoginView() {
 
   function completeSignIn(session: AuthSession) {
     queryClient.setQueryData(AUTH_QUERY_KEY, session.user);
+    if (next) {
+      // Return the buyer to the page that asked them to sign in (checkout, report…).
+      router.push(next);
+      return;
+    }
     // New accounts go straight to onboarding; existing buyers to their workspace.
     router.push(session.user.isNew ? '/onboarding' : '/account');
   }
@@ -480,7 +488,10 @@ export function LoginView() {
           )}
           </div>
           <p className="auth-switch">
-            New to Real Chassis Check? <Link href="/register">Open an account</Link>
+            New to Real Chassis Check?{' '}
+            <Link href={next ? `/register?next=${encodeURIComponent(next)}` : '/register'}>
+              Open an account
+            </Link>
           </p>
           <Link href="/" className="auth-back">
             Continue as a guest

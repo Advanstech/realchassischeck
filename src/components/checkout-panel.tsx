@@ -1,9 +1,10 @@
 'use client';
 
-import { useMutation } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { ArrowRight, CreditCard, LockKeyhole, Smartphone, type LucideIcon } from 'lucide-react';
-import { useRef, useState, type FormEvent } from 'react';
-import { friendlyError } from '@/lib/api';
+import { useRouter } from 'next/navigation';
+import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from 'react';
+import { ApiRequestError, friendlyError } from '@/lib/api';
 import {
   newIdempotencyKey,
   createOrder,
@@ -11,6 +12,7 @@ import {
   type OrderSummary,
   type PaymentMethod,
 } from '@/lib/checkout';
+import { AUTH_QUERY_KEY, currentPath, loginHref, useAuth } from '@/lib/use-auth';
 
 const METHODS: ReadonlyArray<{
   readonly value: PaymentMethod;
@@ -39,13 +41,27 @@ interface PayAttempt {
   readonly name: string;
 }
 
+function noopSubscribe() {
+  return () => {};
+}
+
+function hashIsCheckout(): boolean {
+  return window.location.hash === '#checkout';
+}
+
+function serverHashIsCheckout(): boolean {
+  return false;
+}
+
 /**
- * Checkout on the preview price card (PAY-02…PAY-05). The first tap creates the
- * order with one idempotency key, so double taps and retries never create two
- * orders; a retry after a gateway error only asks the API to start the payment
- * again. The browser then follows the checkout URL the API returns — the
- * gateway's hosted page, or our own return page, which polls until the API has
- * confirmed the payment server-to-server.
+ * Checkout on the preview price card (PAY-02…PAY-05). Payment belongs to a
+ * signed-in buyer: signed-out visitors are sent to sign in and brought back to
+ * `#checkout` with the form already open. The first tap creates the order with
+ * one idempotency key, so double taps and retries never create two orders; a
+ * retry after a gateway error only asks the API to start the payment again. The
+ * browser then follows the checkout URL the API returns — the gateway's hosted
+ * page, or our own return page, which polls until the API has confirmed the
+ * payment server-to-server.
  */
 export function CheckoutPanel({
   lookupPublicId,
@@ -54,17 +70,35 @@ export function CheckoutPanel({
   readonly lookupPublicId: string;
   readonly priceLabel: string;
 }) {
+  const router = useRouter();
+  const queryClient = useQueryClient();
+  const auth = useAuth();
   const [open, setOpen] = useState(false);
-  const [phone, setPhone] = useState('');
-  const [email, setEmail] = useState('');
+  const [requested, setRequested] = useState(false);
+  const [phoneInput, setPhoneInput] = useState<string | null>(null);
+  const [emailInput, setEmailInput] = useState<string | null>(null);
   const [method, setMethod] = useState<PaymentMethod>('MOBILE_MONEY');
-  const [payerName, setPayerName] = useState('');
+  const [payerNameInput, setPayerNameInput] = useState<string | null>(null);
   const [consent, setConsent] = useState(false);
+  const redirecting = useRef(false);
+  // Coming back from sign-in lands on `#checkout`: open the form for the buyer.
+  const hashCheckout = useSyncExternalStore(noopSubscribe, hashIsCheckout, serverHashIsCheckout);
+  // Reuse the contact details the buyer already gave us when registering until they edit them.
+  const phone = phoneInput ?? auth.account?.phone ?? '';
+  const email = emailInput ?? auth.account?.email ?? '';
+  const payerName = payerNameInput ?? auth.account?.name ?? '';
   const attempt = useRef<{ key: string; order: OrderSummary | null; signature: string }>({
     key: newIdempotencyKey(),
     order: null,
     signature: '',
   });
+
+  useEffect(() => {
+    if (auth.isPending || auth.account || redirecting.current) return;
+    if (!requested && !hashCheckout) return;
+    redirecting.current = true;
+    router.replace(loginHref(`${currentPath()}#checkout`));
+  }, [auth.isPending, auth.account, requested, hashCheckout, router]);
 
   const pay = useMutation({
     mutationFn: async (input: PayAttempt) => {
@@ -90,10 +124,32 @@ export function CheckoutPanel({
       window.location.assign(paid.checkoutUrl ?? `/checkout/return?order=${order.id}`);
       return paid;
     },
+    onError: (error) => {
+      if (error instanceof ApiRequestError && error.status === 401) {
+        queryClient.setQueryData(AUTH_QUERY_KEY, null);
+        router.push(loginHref(`${currentPath()}#checkout`));
+      }
+    },
   });
+
+  function startCheckout() {
+    if (auth.account) {
+      setOpen(true);
+      return;
+    }
+    if (auth.isPending) {
+      setRequested(true);
+      return;
+    }
+    router.push(loginHref(`${currentPath()}#checkout`));
+  }
 
   function submit(event: FormEvent) {
     event.preventDefault();
+    if (!auth.account) {
+      router.push(loginHref(`${currentPath()}#checkout`));
+      return;
+    }
     const signature = JSON.stringify([phone.trim(), email.trim()]);
     // A different phone or email is a different order; the old one simply expires.
     if (attempt.current.order && attempt.current.signature !== signature) {
@@ -107,15 +163,17 @@ export function CheckoutPanel({
     });
   }
 
-  if (!open) {
+  const showForm = Boolean(auth.account) && (open || requested || hashCheckout);
+
+  if (!showForm) {
     return (
       <div className="checkout-panel">
-        <button type="button" className="button red" onClick={() => setOpen(true)}>
+        <button type="button" className="button red" onClick={startCheckout}>
           Get the detailed report <ArrowRight size={16} />
         </button>
         <p className="checkout-note">
-          Secure checkout with mobile money or card. No payment is confirmed until the gateway
-          approves it.
+          Secure checkout with mobile money or card. You sign in first so the report and receipt
+          stay in your account. No payment is confirmed until the gateway approves it.
         </p>
       </div>
     );
@@ -139,7 +197,7 @@ export function CheckoutPanel({
           placeholder="024 123 4567"
           value={phone}
           onChange={(event) => {
-            setPhone(event.target.value);
+            setPhoneInput(event.target.value);
             pay.reset();
           }}
           minLength={7}
@@ -160,7 +218,7 @@ export function CheckoutPanel({
           placeholder="you@example.com"
           value={email}
           onChange={(event) => {
-            setEmail(event.target.value);
+            setEmailInput(event.target.value);
             pay.reset();
           }}
           maxLength={254}
@@ -210,7 +268,7 @@ export function CheckoutPanel({
             autoComplete="name"
             value={payerName}
             onChange={(event) => {
-              setPayerName(event.target.value);
+              setPayerNameInput(event.target.value);
               pay.reset();
             }}
             minLength={2}
@@ -237,10 +295,12 @@ export function CheckoutPanel({
       </label>
       {pay.error ? (
         <p role="alert" className="form-error">
-          {friendlyError(
-            pay.error,
-            'We could not start the payment. Check your details and try again.',
-          )}
+          {pay.error instanceof ApiRequestError && pay.error.status === 401
+            ? 'Your session ended. Taking you to sign in…'
+            : friendlyError(
+                pay.error,
+                'We could not start the payment. Check your details and try again.',
+              )}
         </p>
       ) : null}
       <button type="submit" className="button red" disabled={pending}>

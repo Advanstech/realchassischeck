@@ -1,17 +1,18 @@
 'use client';
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { STAFF_QUERY_KEY, loadStaffSession, staffSignOut, staffSignOutAll } from './staff';
+import { STAFF_QUERY_KEY, loadStaffSession, staffSignOut, staffSignOutAll, type StaffUser } from './staff';
 
 /**
  * One staff session query shared by every console screen. Signed-out visitors
  * resolve to null; the console redirects them to `/admin/login`.
  */
-export function useStaff() {
+export function useStaff(initialStaff?: StaffUser | null) {
   const queryClient = useQueryClient();
   const query = useQuery({
     queryKey: STAFF_QUERY_KEY,
     queryFn: ({ signal }) => loadStaffSession(signal),
+    initialData: initialStaff,
     retry: false,
     staleTime: 30_000,
     refetchOnWindowFocus: false,

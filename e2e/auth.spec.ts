@@ -4,7 +4,6 @@ import { ACCOUNT, apiError, capture, expectNoOverflow, json } from './helpers';
 const POST_REQUEST = /\/api\/v1\/auth\/otp\/request$/;
 const POST_VERIFY = /\/api\/v1\/auth\/otp\/verify$/;
 const AUTH_ME = /\/api\/v1\/auth\/me$/;
-const POST_REFRESH = /\/api\/v1\/auth\/refresh$/;
 const POST_LOGOUT = /\/api\/v1\/auth\/logout$/;
 
 function session(overrides: Record<string, unknown> = {}) {
@@ -244,20 +243,13 @@ test('SMS code sign-in fits 360 px and the mobile menu opens on the login page',
   await capture(page, 'account-360');
 });
 
-test('account page prompts signed-out visitors to log in', async ({ page }) => {
-  await page.route(AUTH_ME, (route) =>
-    apiError(route, 401, 'You need to sign in to continue.', 'UNAUTHENTICATED'),
-  );
-  await page.route(POST_REFRESH, (route) =>
-    apiError(route, 401, 'Your session has expired.', 'UNAUTHENTICATED'),
-  );
-
+test('account page sends signed-out visitors to sign in and back', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 800 });
   await page.goto('/account');
+  await expect(page).toHaveURL(`/login?next=${encodeURIComponent('/account')}`);
   await expect(
-    page.getByRole('heading', { name: 'Sign in to open your account.', level: 1 }),
+    page.getByRole('heading', { name: 'Sign in to your account', level: 1 }),
   ).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Log in or create an account' })).toBeVisible();
   await expectNoOverflow(page);
   await capture(page, 'account-signed-out-360');
 });

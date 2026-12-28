@@ -1,7 +1,7 @@
 'use client';
 
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowRight, RefreshCw } from 'lucide-react';
+import { ArrowRight, RefreshCw, ShieldCheck } from 'lucide-react';
 import Link from 'next/link';
 import { useAdminStaff } from '@/components/admin/admin-shell';
 import { AdminError, AdminLoading, AdminPageHead } from '@/components/admin/states';
@@ -142,6 +142,18 @@ export function AdminOverviewView() {
           </button>
         }
       />
+
+      {canOrders ? (
+        <section className="admin-command-stage" aria-label="Live operations summary">
+          <div className="admin-command-copy">
+            <span className="admin-live-label"><i /> LIVE OPERATIONS</span>
+            <h2>Every check, one clear picture.</h2>
+            <p>{orders.data ? `${orders.data.total} orders are being tracked across payment, review and delivery.` : 'Tracking payment, review and delivery in real time.'}</p>
+            <div className="admin-command-links"><Link href="/admin/analytics">View performance <ArrowRight size={14} /></Link><Link href="/admin/activity">Audit trail <ArrowRight size={14} /></Link></div>
+          </div>
+          <div className="admin-orbit" aria-hidden="true"><span className="orbit-ring one" /><span className="orbit-ring two" /><span className="orbit-core"><ShieldCheck size={28} /><strong>{orders.data?.total ?? '—'}</strong><small>tracked orders</small></span><i className="orbit-node one" /><i className="orbit-node two" /><i className="orbit-node three" /></div>
+        </section>
+      ) : null}
 
       {canOrders ? (
         orders.isError ? (

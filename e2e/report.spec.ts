@@ -1,13 +1,12 @@
 import { expect, test, type Page } from '@playwright/test';
 import type { ReportOrder, ReportReceipt, StandardReport } from '../src/lib/report';
-import { ACCOUNT, apiError, capture, json } from './helpers';
+import { ACCOUNT, apiError, capture, json, mockBuyerSession } from './helpers';
 
 const ORDER_ID = '0192f3a4-5b6c-7d8e-9f01-23456789abcd';
 const REPORT_ID = 'RCC-7K3M9QXA';
 const TOKEN = 'AbCdEfGhIjKlMnOpQrStUv';
 const ORDER_REF = 'RCC-ORD-7K3M9QXA';
 const VIN = '1HGCM82633A004352';
-const BASE_URL = process.env.E2E_BASE_URL ?? 'http://localhost:3000';
 
 const ORDER_REPORT = new RegExp(`/api/v1/orders/${ORDER_ID}/report$`);
 const ANY_ORDER_REPORT = /\/api\/v1\/orders\/[^/]+\/report$/;
@@ -498,11 +497,10 @@ test('report states explain sign-in, missing and expired links', async ({ page }
   );
 
   await page.goto(`/report/${ORDER_ID}`);
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Sign in to open this report.');
-  await expect(page.getByRole('link', { name: 'Log in or create an account' })).toHaveAttribute(
-    'href',
-    '/login',
-  );
+  await expect(page).toHaveURL(`/login?next=${encodeURIComponent(`/report/${ORDER_ID}`)}`);
+  await expect(
+    page.getByRole('heading', { name: 'Sign in to your account', level: 1 }),
+  ).toBeVisible();
 
   mode = 'missing';
   await page.goto(`/report/${ORDER_ID}`);
@@ -594,6 +592,19 @@ test('sections the source cannot cover say so instead of claiming a clean histor
 });
 
 test('the confirmed return page and account order list link to the report', async ({ page }) => {
+  await mockBuyerSession(page, {
+    ...ACCOUNT,
+    firstName: 'Ama',
+    lastName: 'Mensah',
+    name: 'Ama Mensah',
+    email: 'ama@example.com',
+    phone: '+233241234567',
+    accountType: 'PERSONAL',
+    kycStatus: 'NOT_STARTED',
+    kycLevel: 0,
+    intent: 'PERSONAL',
+    hasPassword: true,
+  });
   await page.route(new RegExp(`/api/v1/orders/${ORDER_ID}/status$`), (route) =>
     json(route, {
       order: { ...ORDER, status: 'PAID' },
@@ -611,24 +622,6 @@ test('the confirmed return page and account order list link to the report', asyn
     '/account',
   );
 
-  await page.context().addCookies([
-    { name: 'rcc_session', value: '1', url: BASE_URL },
-  ]);
-  await page.route(/\/api\/v1\/auth\/me$/, (route) =>
-    json(route, {
-      ...ACCOUNT,
-      firstName: 'Ama',
-      lastName: 'Mensah',
-      name: 'Ama Mensah',
-      email: 'ama@example.com',
-      phone: '+233241234567',
-      accountType: 'PERSONAL',
-      kycStatus: 'NOT_STARTED',
-      kycLevel: 0,
-      intent: 'PERSONAL',
-      hasPassword: true,
-    }),
-  );
   await page.route(/\/api\/v1\/auth\/refresh$/, (route) =>
     apiError(route, 401, 'Your session has expired.', 'UNAUTHENTICATED'),
   );

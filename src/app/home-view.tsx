@@ -28,6 +28,7 @@ import { AnansiHero } from '@/components/anansi-hero';
 import { FaqSection } from '@/components/faq-section';
 import { LookupCard } from '@/components/lookup-card';
 import { SiteShell } from '@/components/site-shell';
+import { VehicleParallax } from '@/components/vehicle-parallax';
 
 const SHOW_ANANSI_HERO = true;
 // Set false to restore the original static strip with inline icons.
@@ -300,7 +301,8 @@ export function HomeView() {
         </section>
 
         <section className="how-section" id="how-it-works">
-          <div className="container reveal">
+          <VehicleParallax />
+          <div className="container reveal how-content">
             <div className="center-heading">
               <div className="eyebrow">FROM VIN TO PEACE OF MIND</div>
               <h2>A little check. A big difference.</h2>

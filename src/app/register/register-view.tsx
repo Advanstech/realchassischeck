@@ -3,14 +3,14 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { ArrowRight, BadgeCheck, Eye, EyeOff, LockKeyhole, ShieldCheck } from 'lucide-react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
 import { AnansiCompanion } from '@/components/anansi-companion';
 import { AuthJourney } from '@/components/auth-journey';
 import { PasswordChecklist } from '@/components/password-checklist';
 import { SiteShell } from '@/components/site-shell';
 import { friendlyError } from '@/lib/api';
-import { registerWithPassword } from '@/lib/auth';
+import { registerWithPassword, safeNextPath } from '@/lib/auth';
 import { AUTH_QUERY_KEY } from '@/lib/use-auth';
 
 /**
@@ -21,6 +21,8 @@ import { AUTH_QUERY_KEY } from '@/lib/use-auth';
 export function RegisterView() {
   const router = useRouter();
   const queryClient = useQueryClient();
+  const searchParams = useSearchParams();
+  const next = safeNextPath(searchParams.get('next') ?? undefined, '');
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
   const [email, setEmail] = useState('');
@@ -40,7 +42,8 @@ export function RegisterView() {
       }),
     onSuccess: (session) => {
       queryClient.setQueryData(AUTH_QUERY_KEY, session.user);
-      router.push('/onboarding');
+      // Finish the task that asked for an account (e.g. checkout); otherwise onboard.
+      router.push(next || '/onboarding');
     },
   });
 
@@ -220,7 +223,8 @@ export function RegisterView() {
             </p>
           </form>
           <p className="auth-switch">
-            Already have an account? <Link href="/login">Log in</Link>
+            Already have an account?{' '}
+            <Link href={next ? `/login?next=${encodeURIComponent(next)}` : '/login'}>Log in</Link>
           </p>
           <Link href="/" className="auth-back">
             Continue as a guest

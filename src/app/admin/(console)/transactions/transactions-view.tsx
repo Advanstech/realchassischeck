@@ -1,7 +1,7 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
-import { Search, X } from 'lucide-react';
+import { Download, Search, X } from 'lucide-react';
 import Link from 'next/link';
 import { useState, type FormEvent } from 'react';
 import { useAdminStaff } from '@/components/admin/admin-shell';
@@ -9,6 +9,7 @@ import { AdminError, AdminLoading, AdminPageHead, NoAccess } from '@/components/
 import {
   ADMIN_QUERY_KEYS,
   PAYMENT_STATUSES,
+  downloadAdminCsv,
   listAdminTransactions,
   paymentStatusTone,
   type PaymentStatus,
@@ -49,12 +50,21 @@ export function AdminTransactionsView() {
     setStatus(undefined);
   }
 
+  function exportCsv() {
+    if (!transactions.data) return;
+    downloadAdminCsv('rcc-transactions-visible.csv', [
+      ['Created at', 'Order', 'VIN', 'Buyer', 'Contact', 'Method', 'Gateway', 'Gateway reference', 'Status', 'Amount (pesewas)', 'Currency'],
+      ...transactions.data.transactions.map((item) => [item.createdAt, item.publicRef, item.vin, item.buyerName, item.contact, item.method, item.gateway, item.gatewayReference, item.status, item.amountPesewas, item.currency]),
+    ]);
+  }
+
   return (
     <>
       <AdminPageHead
         eyebrow="PAYMENTS"
         title="Transactions"
         description="Every payment attempt, including retries and method switches. Search by order reference, VIN or gateway reference."
+        actions={<button type="button" className="button small secondary-button" onClick={exportCsv} disabled={!transactions.data}><Download size={14} /> Export visible CSV</button>}
       />
 
       <section className="content-card admin-card" aria-label="Transaction filters">

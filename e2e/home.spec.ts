@@ -123,6 +123,43 @@ test('better decisions strip reveals with layered icons and honors reduced motio
   await expect(reducedItem).toHaveCSS('transform', 'none');
 });
 
+test('how it works has a varied vehicle parallax and a calm mobile fallback', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/');
+
+  const section = page.locator('#how-it-works');
+  const scene = page.getByTestId('vehicle-parallax');
+  const cars = scene.locator('[data-vehicle]');
+  await section.scrollIntoViewIfNeeded();
+  await expect(scene).toHaveAttribute('aria-hidden', 'true');
+  await expect(cars).toHaveCount(10);
+  const kinds = await cars.evaluateAll((elements) => [
+    ...new Set(elements.map((element) => element.getAttribute('data-vehicle'))),
+  ]);
+  expect(kinds).toHaveLength(8);
+
+  await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
+  await page.waitForTimeout(300);
+  const firstCar = cars.first();
+  const before = await firstCar.evaluate((element) => getComputedStyle(element).transform);
+  await section.scrollIntoViewIfNeeded();
+  await expect
+    .poll(() => firstCar.evaluate((element) => getComputedStyle(element).transform))
+    .not.toBe(before);
+  await expect(section.locator('.how-content')).toHaveCSS('opacity', '1');
+  await expectNoOverflow(page);
+  await capture(page, 'home-how-it-works-desktop', false, false);
+
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect(firstCar).toHaveCSS('transform', 'none');
+  await page.setViewportSize({ width: 360, height: 800 });
+  await section.scrollIntoViewIfNeeded();
+  await expect(scene.locator('[data-mobile="true"]:visible')).toHaveCount(6);
+  await expect(cars.nth(9)).toBeHidden();
+  await expectNoOverflow(page);
+  await capture(page, 'home-how-it-works-360', false, false);
+});
+
 test('mobile home at 360 px: VIN entry, help dialog, menu and sample report', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 800 });
   await page.emulateMedia({ reducedMotion: 'reduce' });
