@@ -63,6 +63,90 @@ async function mockAuth(page: Page) {
   return { requests };
 }
 
+for (const [path, name] of [
+  ['/login', 'login'],
+  ['/register', 'register'],
+] as const) {
+  test(`${name} desktop assurance panel sticks while the journey scrolls`, async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto(path);
+
+    const intro = page.locator('.auth-intro');
+    const journey = page.locator('.auth-journey');
+    await expect(intro).toHaveCSS('position', 'sticky');
+    await expect(journey.getByRole('heading', { name: 'Your checks stay in one place.' })).toBeVisible();
+    await expect(journey.locator('li')).toHaveCount(3);
+
+    const initialJourneyTop = await journey.evaluate(
+      (element) => element.getBoundingClientRect().top,
+    );
+    await page.evaluate(() => window.scrollTo({ top: 360, behavior: 'instant' }));
+
+    const pinnedIntroTop = await intro.evaluate((element) => element.getBoundingClientRect().top);
+    const scrolledJourneyTop = await journey.evaluate(
+      (element) => element.getBoundingClientRect().top,
+    );
+    expect(Math.abs(pinnedIntroTop - 112)).toBeLessThanOrEqual(1);
+    expect(scrolledJourneyTop).toBeLessThan(initialJourneyTop - 100);
+    await capture(page, `${name}-stick-desktop`, false, false);
+  });
+
+  test(`${name} mobile keeps the form first and the assurance panel static`, async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 800 });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.goto(path);
+
+    await expect(page.locator('.auth-intro')).toHaveCSS('position', 'relative');
+    await expect(page.locator('.auth-journey li')).toHaveCount(3);
+    const cardTop = await page
+      .locator('.auth-card')
+      .evaluate((element) => element.getBoundingClientRect().top);
+    const introTop = await page
+      .locator('.auth-intro')
+      .evaluate((element) => element.getBoundingClientRect().top);
+    expect(cardTop).toBeLessThan(introTop);
+    await capture(page, `${name}-journey-360`);
+  });
+}
+
+test('auth scroll effects respect reduced motion', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/login');
+
+  await expect(page.locator('.auth-journey li').first()).toHaveCSS('animation-name', 'none');
+  await expect(page.locator('.auth-journey li').first()).toHaveCSS('transform', 'none');
+  await expect(page.locator('.auth-intro .anansi-companion')).toHaveCSS('animation-name', 'none');
+  const progressContent = await page
+    .locator('.auth-intro')
+    .evaluate((element) => getComputedStyle(element, '::after').content);
+  expect(progressContent).toBe('none');
+});
+
+test('register password checks in real time and reveals on click', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto('/register');
+  const password = page.locator('#register-password');
+
+  await expect(page.locator('.password-check')).toHaveCount(0);
+  await password.click();
+  await expect(page.locator('.password-check')).toBeVisible();
+
+  await password.fill('abc');
+  await expect(page.locator('.password-check-status')).toHaveText('1 of 3 requirements met.');
+  await expect(page.locator('.password-check')).toHaveAttribute('data-strength', 'weak');
+
+  await password.fill('secret123');
+  await expect(page.locator('.password-check-status')).toHaveText('Password looks good.');
+  await expect(page.locator('.password-check')).toHaveAttribute('data-strength', 'strong');
+  await expect(page.locator('.password-check-rules li[data-met="true"]')).toHaveCount(3);
+
+  await expect(password).toHaveAttribute('type', 'password');
+  await page.getByRole('button', { name: 'Show password' }).click();
+  await expect(password).toHaveAttribute('type', 'text');
+  await capture(page, 'register-password-check-desktop', false, false);
+});
+
 test('code sign-in: wrong code, then email code, profile save and sign out', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   const auth = await mockAuth(page);

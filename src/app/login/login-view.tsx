@@ -23,6 +23,7 @@ import {
   type KeyboardEvent,
 } from 'react';
 import { AnansiCompanion } from '@/components/anansi-companion';
+import { AuthJourney } from '@/components/auth-journey';
 import { SiteShell } from '@/components/site-shell';
 import { friendlyError } from '@/lib/api';
 import {
@@ -247,7 +248,8 @@ export function LoginView() {
           </ul>
           <AnansiCompanion note="Enter a VIN to see the vehicle details and records returned by the checked sources." />
         </section>
-        <section className="auth-card" aria-labelledby="auth-title" ref={authCardRef}>
+        <div className="auth-flow">
+          <section className="auth-card" aria-labelledby="auth-title" ref={authCardRef}>
           <div className="auth-panel" key={authView}>
           {challenge ? (
             <form onSubmit={verifyCode} className="stack-form">
@@ -483,7 +485,9 @@ export function LoginView() {
           <Link href="/" className="auth-back">
             Continue as a guest
           </Link>
-        </section>
+          </section>
+          <AuthJourney />
+        </div>
       </main>
     </SiteShell>
   );

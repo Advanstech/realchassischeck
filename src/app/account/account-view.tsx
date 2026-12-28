@@ -6,6 +6,8 @@ import {
   BadgeCheck,
   CheckCircle2,
   Clock,
+  Eye,
+  EyeOff,
   KeyRound,
   LogOut,
   Mail,
@@ -17,9 +19,11 @@ import {
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
+import { PasswordChecklist } from '@/components/password-checklist';
 import { SiteShell } from '@/components/site-shell';
 import { ApiRequestError, friendlyError } from '@/lib/api';
 import { setPassword, signOut, signOutAll, updateProfile, type AuthAccount } from '@/lib/auth';
+import { evaluatePassword } from '@/lib/password';
 import { formatDateTime, formatMoney } from '@/lib/format';
 import {
   KYC_STATUS_LABELS,
@@ -100,7 +104,10 @@ function PasswordForm({ account }: { readonly account: AuthAccount }) {
   const queryClient = useQueryClient();
   const [currentPassword, setCurrentPassword] = useState('');
   const [password, setNewPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [passwordFocused, setPasswordFocused] = useState(false);
   const hasPassword = Boolean(account.hasPassword);
+  const passwordReady = evaluatePassword(password).valid;
   const save = useMutation({
     mutationFn: () =>
       setPassword({
@@ -150,22 +157,40 @@ function PasswordForm({ account }: { readonly account: AuthAccount }) {
           </>
         ) : null}
         <label htmlFor="account-new-password">New password</label>
-        <input
-          id="account-new-password"
-          className="field-input"
-          type="password"
-          autoComplete="new-password"
-          value={password}
-          onChange={(event) => {
-            setNewPassword(event.target.value);
-            save.reset();
-          }}
-          minLength={8}
-          maxLength={128}
-          required
-          disabled={save.isPending}
-        />
-        <p className="field-hint">At least 8 characters, including a letter and a number.</p>
+        <div className="password-input">
+          <input
+            id="account-new-password"
+            className="field-input"
+            type={showPassword ? 'text' : 'password'}
+            autoComplete="new-password"
+            aria-describedby="account-new-password-hint"
+            value={password}
+            onChange={(event) => {
+              setNewPassword(event.target.value);
+              save.reset();
+            }}
+            onFocus={() => setPasswordFocused(true)}
+            onBlur={() => setPasswordFocused(false)}
+            minLength={8}
+            maxLength={128}
+            required
+            disabled={save.isPending}
+          />
+          <button
+            type="button"
+            className="password-toggle"
+            aria-label={showPassword ? 'Hide password' : 'Show password'}
+            aria-pressed={showPassword}
+            onClick={() => setShowPassword((visible) => !visible)}
+            disabled={save.isPending}
+          >
+            {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+          </button>
+        </div>
+        <p className="field-hint" id="account-new-password-hint">
+          At least 8 characters, including a letter and a number.
+        </p>
+        {passwordFocused || password ? <PasswordChecklist value={password} /> : null}
         {save.error ? (
           <p className="form-error" role="alert">
             {friendlyError(save.error, 'Your password could not be saved. Please try again.')}
@@ -179,7 +204,7 @@ function PasswordForm({ account }: { readonly account: AuthAccount }) {
         <button
           type="submit"
           className="button navy"
-          disabled={save.isPending || password.length < 8 || (hasPassword && !currentPassword)}
+          disabled={save.isPending || !passwordReady || (hasPassword && !currentPassword)}
         >
           {save.isPending ? 'Saving…' : hasPassword ? 'Change password' : 'Set password'}
         </button>

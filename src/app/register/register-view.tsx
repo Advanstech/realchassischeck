@@ -6,6 +6,8 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
 import { AnansiCompanion } from '@/components/anansi-companion';
+import { AuthJourney } from '@/components/auth-journey';
+import { PasswordChecklist } from '@/components/password-checklist';
 import { SiteShell } from '@/components/site-shell';
 import { friendlyError } from '@/lib/api';
 import { registerWithPassword } from '@/lib/auth';
@@ -25,6 +27,7 @@ export function RegisterView() {
   const [phone, setPhone] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const [passwordFocused, setPasswordFocused] = useState(false);
 
   const register = useMutation({
     mutationFn: () =>
@@ -85,7 +88,8 @@ export function RegisterView() {
           </ul>
           <AnansiCompanion note="Enter a VIN to see the vehicle details and records returned by the checked sources." />
         </section>
-        <section className="auth-card" aria-labelledby="register-title">
+        <div className="auth-flow">
+          <section className="auth-card" aria-labelledby="register-title">
           <form onSubmit={submit} className="stack-form">
             <div>
               <span className="eyebrow">CREATE ACCOUNT</span>
@@ -176,6 +180,8 @@ export function RegisterView() {
                   setPassword(event.target.value);
                   register.reset();
                 }}
+                onFocus={() => setPasswordFocused(true)}
+                onBlur={() => setPasswordFocused(false)}
                 minLength={8}
                 maxLength={128}
                 required
@@ -195,6 +201,7 @@ export function RegisterView() {
             <p className="field-hint" id="register-password-hint">
               At least 8 characters, including a letter and a number.
             </p>
+            {passwordFocused || password ? <PasswordChecklist value={password} /> : null}
             {register.error ? (
               <p role="alert" className="form-error">
                 {friendlyError(
@@ -218,7 +225,9 @@ export function RegisterView() {
           <Link href="/" className="auth-back">
             Continue as a guest
           </Link>
-        </section>
+          </section>
+          <AuthJourney />
+        </div>
       </main>
     </SiteShell>
   );

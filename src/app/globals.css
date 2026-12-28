@@ -7242,7 +7242,7 @@ textarea.field-input {
   justify-content: center;
 }
 @media (max-width: 900px) {
-  .auth-card {
+  .auth-flow {
     order: -1;
   }
   .auth-intro > p.auth-display {
@@ -7284,6 +7284,270 @@ textarea.field-input {
   }
   .onboarding-card details .document-list {
     padding-left: 36px;
+  }
+}
+
+/* Auth scroll-and-stick scene: the assurance panel pins while the journey moves. */
+.auth-flow {
+  display: grid;
+  min-width: 0;
+  align-content: start;
+  gap: 26px;
+}
+.auth-journey {
+  padding: 28px 30px;
+  border: 1px solid var(--border);
+  border-radius: 11px;
+  background: var(--card);
+}
+.auth-journey h2 {
+  margin: 8px 0 0;
+  color: var(--foreground);
+  font-size: 23px;
+  line-height: 1.25;
+  letter-spacing: -0.5px;
+}
+.auth-journey ol {
+  display: grid;
+  gap: 12px;
+  margin: 20px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.auth-journey li {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--background);
+}
+.auth-journey-icon {
+  display: grid;
+  flex: 0 0 38px;
+  width: 38px;
+  height: 38px;
+  place-items: center;
+  border-radius: 8px;
+  background: var(--secondary);
+  color: var(--brand-red-ink);
+}
+.auth-journey-step {
+  display: block;
+  margin-bottom: 4px;
+  color: var(--muted-foreground);
+  font-size: 10px;
+  font-weight: 750;
+  letter-spacing: 1.2px;
+}
+.auth-journey li strong {
+  display: block;
+  margin-bottom: 5px;
+  color: var(--foreground);
+  font-size: 14px;
+}
+.auth-journey li p {
+  margin: 0;
+  color: var(--muted-foreground);
+  font-size: 13px;
+  line-height: 1.65;
+}
+@media (min-width: 901px) {
+  .auth-layout {
+    align-items: start;
+  }
+  .auth-intro {
+    position: sticky;
+    top: 112px;
+    align-self: start;
+    max-height: calc(100dvh - 136px);
+    overflow: auto;
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in oklch, var(--brand-surface-foreground) 30%, transparent) transparent;
+  }
+  .auth-card {
+    align-self: start;
+  }
+}
+@keyframes auth-scroll-progress {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+@keyframes auth-companion-drift {
+  from {
+    transform: translateY(10px);
+  }
+  to {
+    transform: translateY(-18px);
+  }
+}
+@keyframes auth-journey-reveal {
+  from {
+    transform: translateY(18px);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+@supports (animation-timeline: scroll(root)) {
+  @media (min-width: 901px) and (prefers-reduced-motion: no-preference) {
+    .auth-intro::before,
+    .auth-intro::after {
+      position: absolute;
+      z-index: 1;
+      inset: 0 0 auto;
+      height: 3px;
+      content: "";
+      pointer-events: none;
+    }
+    .auth-intro::before {
+      background: color-mix(in oklch, var(--brand-surface-foreground) 14%, transparent);
+    }
+    .auth-intro::after {
+      background: var(--brand-red);
+      transform-origin: left;
+      animation: auth-scroll-progress linear both;
+      animation-timeline: scroll(root);
+    }
+    .auth-intro .anansi-companion {
+      animation: auth-companion-drift linear both;
+      animation-timeline: scroll(root);
+    }
+  }
+}
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .auth-journey li {
+      animation: auth-journey-reveal linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 60%;
+    }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .auth-intro::before,
+  .auth-intro::after,
+  .auth-intro .anansi-companion,
+  .auth-journey li {
+    opacity: 1;
+    transform: none;
+    animation: none;
+  }
+}
+@media (max-width: 900px) {
+  .auth-flow {
+    gap: 20px;
+  }
+  .auth-journey {
+    padding: 24px 20px;
+  }
+  .auth-journey li {
+    padding: 14px;
+  }
+}
+
+/* Real-time password checking (register and account). */
+.password-check {
+  display: grid;
+  gap: 10px;
+  margin-top: 4px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--background);
+  animation: buyer-panel-enter var(--motion-base) var(--motion-ease-out);
+}
+.password-check-meter {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.password-check-track {
+  position: relative;
+  flex: 1;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--secondary);
+  overflow: hidden;
+}
+.password-check-fill {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--muted-foreground);
+  transition:
+    width var(--motion-base) var(--motion-ease-out),
+    background-color var(--motion-base);
+}
+.password-check[data-strength='weak'] .password-check-fill {
+  background: var(--brand-red);
+}
+.password-check[data-strength='fair'] .password-check-fill {
+  background: var(--primary);
+}
+.password-check[data-strength='strong'] .password-check-fill {
+  background: var(--success);
+}
+.password-check-label {
+  min-width: 46px;
+  color: var(--muted-foreground);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
+}
+.password-check[data-strength='weak'] .password-check-label {
+  color: var(--brand-red-ink);
+}
+.password-check[data-strength='fair'] .password-check-label {
+  color: var(--primary);
+}
+.password-check[data-strength='strong'] .password-check-label {
+  color: var(--success);
+}
+.password-check-rules {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.password-check-rules li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted-foreground);
+  font-size: 12px;
+}
+.password-check-rules li svg {
+  flex-shrink: 0;
+}
+.password-check-rules li[data-met='true'] {
+  color: var(--foreground);
+}
+.password-check-rules li[data-met='true'] svg {
+  color: var(--success);
+}
+.password-check-status {
+  margin: 0;
+  color: var(--muted-foreground);
+  font-size: 12px;
+  font-weight: 600;
+}
+.password-check[data-strength='strong'] .password-check-status {
+  color: var(--success);
+}
+@media (prefers-reduced-motion: reduce) {
+  .password-check {
+    animation: none;
+  }
+  .password-check-fill {
+    transition: none;
   }
 }
 
