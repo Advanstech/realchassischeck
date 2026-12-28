@@ -9,6 +9,7 @@ import {
   KYC_STATUS_LABELS,
   REGION_LABELS,
   categoryLabel,
+  splitFullName,
 } from './onboarding';
 
 describe('onboarding presenters', () => {
@@ -50,5 +51,16 @@ describe('onboarding presenters', () => {
     ]);
     expect(Object.keys(KYC_LEVEL_LABELS)).toEqual(['0', '1', '2', '3']);
     expect(DOCUMENT_TYPE_LABELS.GHANA_CARD).toBe('Ghana Card');
+  });
+
+  it('splits a legacy full name so the bio step can still prefill first and last name', () => {
+    expect(splitFullName('Ama Mensah')).toEqual({ firstName: 'Ama', lastName: 'Mensah' });
+    expect(splitFullName('  Kofi  Nii  Owusu ')).toEqual({
+      firstName: 'Kofi',
+      lastName: 'Nii Owusu',
+    });
+    expect(splitFullName('Ama')).toEqual({ firstName: 'Ama', lastName: '' });
+    expect(splitFullName(null)).toEqual({ firstName: '', lastName: '' });
+    expect(splitFullName('   ')).toEqual({ firstName: '', lastName: '' });
   });
 });

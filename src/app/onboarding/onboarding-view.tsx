@@ -35,12 +35,17 @@ import {
   categoryLabel,
   getOnboardingState,
   saveBio,
+  saveBioDraft,
+  saveKycDraft,
   selectCategory,
+  splitFullName,
   submitKyc,
   type BuyerCategory,
   type GhanaRegion,
   type KycDocumentType,
   type KycStatus,
+  type OnboardingBioDraftInput,
+  type OnboardingKycDraftInput,
   type OnboardingKycInput,
   type OnboardingState,
 } from '@/lib/onboarding';
@@ -254,6 +259,10 @@ export function OnboardingView() {
                   const next = await saveBio(input);
                   adoptState(next);
                 }}
+                onSaveDraft={async (input) => {
+                  const next = await saveBioDraft(input);
+                  adoptState(next);
+                }}
               />
             ) : state.nextStep === 'KYC' ? (
               <KycStep
@@ -261,6 +270,10 @@ export function OnboardingView() {
                 state={state}
                 onSubmit={async (input) => {
                   const next = await submitKyc(input);
+                  adoptState(next);
+                }}
+                onSaveDraft={async (input) => {
+                  const next = await saveKycDraft(input);
                   adoptState(next);
                 }}
               />
@@ -339,6 +352,7 @@ function BioStep({
   state,
   account,
   onSubmit,
+  onSaveDraft,
 }: {
   readonly state: OnboardingState;
   readonly account: AuthAccount;
@@ -348,16 +362,42 @@ function BioStep({
     email: string;
     phone: string;
   }) => Promise<void>;
+  readonly onSaveDraft: (input: OnboardingBioDraftInput) => Promise<void>;
 }) {
-  const [firstName, setFirstName] = useState(state.bio.firstName ?? account.firstName ?? '');
-  const [lastName, setLastName] = useState(state.bio.lastName ?? account.lastName ?? '');
+  // Registration stores first/last name; OTP accounts may carry only one full
+  // name or none at all. Prefill whatever we already know so the buyer never
+  // retypes what they just gave us.
+  const fallbackName = splitFullName(account.name);
+  const [firstName, setFirstName] = useState(
+    state.bio.firstName ?? account.firstName ?? fallbackName.firstName,
+  );
+  const [lastName, setLastName] = useState(
+    state.bio.lastName ?? account.lastName ?? fallbackName.lastName,
+  );
   const [email, setEmail] = useState(state.bio.email ?? account.email ?? '');
   const [phone, setPhone] = useState(state.bio.phone ?? account.phone ?? '');
   const save = useMutation({ mutationFn: onSubmit });
+  const draft = useMutation({ mutationFn: onSaveDraft });
+  const busy = save.isPending || draft.isPending;
+  const error = save.error ?? draft.error;
+
+  function clearFeedback() {
+    save.reset();
+    draft.reset();
+  }
 
   function submit(event: FormEvent) {
     event.preventDefault();
     save.mutate({
+      firstName: firstName.trim(),
+      lastName: lastName.trim(),
+      email: email.trim(),
+      phone: phone.trim(),
+    });
+  }
+
+  function saveForLater() {
+    draft.mutate({
       firstName: firstName.trim(),
       lastName: lastName.trim(),
       email: email.trim(),
@@ -386,12 +426,12 @@ function BioStep({
               value={firstName}
               onChange={(event) => {
                 setFirstName(event.target.value);
-                save.reset();
+                clearFeedback();
               }}
               minLength={1}
               maxLength={60}
               required
-              disabled={save.isPending}
+              disabled={busy}
             />
           </div>
           <div className="field-group">
@@ -403,12 +443,12 @@ function BioStep({
               value={lastName}
               onChange={(event) => {
                 setLastName(event.target.value);
-                save.reset();
+                clearFeedback();
               }}
               minLength={1}
               maxLength={60}
               required
-              disabled={save.isPending}
+              disabled={busy}
             />
           </div>
         </div>
@@ -423,11 +463,11 @@ function BioStep({
           value={email}
           onChange={(event) => {
             setEmail(event.target.value);
-            save.reset();
+            clearFeedback();
           }}
           maxLength={254}
           required
-          disabled={save.isPending}
+          disabled={busy}
         />
         <label htmlFor="bio-phone">Phone number</label>
         <input
@@ -440,21 +480,35 @@ function BioStep({
           value={phone}
           onChange={(event) => {
             setPhone(event.target.value);
-            save.reset();
+            clearFeedback();
           }}
           minLength={7}
           maxLength={24}
           required
-          disabled={save.isPending}
+          disabled={busy}
         />
         <p className="field-hint">A Ghana mobile number, for example 024 123 4567.</p>
-        {save.error ? (
+        {error ? (
           <p role="alert" className="form-error">
-            {friendlyError(save.error, 'We could not save your details. Please try again.')}
+            {friendlyError(error, 'We could not save your details. Please try again.')}
           </p>
         ) : null}
-        <button type="submit" className="button red onboarding-submit" disabled={save.isPending}>
+        {draft.isSuccess ? (
+          <p role="status" className="field-hint">
+            Saved for later. Pick up from this page anytime, or{' '}
+            <Link href="/account">go to your workspace</Link>.
+          </p>
+        ) : null}
+        <button type="submit" className="button red onboarding-submit" disabled={busy}>
           {save.isPending ? 'Saving…' : 'Save and continue'} <ArrowRight size={16} />
+        </button>
+        <button
+          type="button"
+          className="button navy onboarding-submit"
+          disabled={busy}
+          onClick={saveForLater}
+        >
+          {draft.isPending ? 'Saving…' : 'Save for later'}
         </button>
       </form>
     </section>
@@ -464,25 +518,40 @@ function BioStep({
 function KycStep({
   state,
   onSubmit,
+  onSaveDraft,
 }: {
   readonly state: OnboardingState;
   readonly onSubmit: (input: OnboardingKycInput) => Promise<void>;
+  readonly onSaveDraft: (input: OnboardingKycDraftInput) => Promise<void>;
 }) {
   const category = state.category ?? 'INDIVIDUAL';
   const definition = CATEGORY_DEFINITIONS[category];
   const needsBusiness = definition.needsBusinessName;
   const needsRegistration = definition.needsRegistrationNumber;
-  const [dateOfBirth, setDateOfBirth] = useState('');
-  const [documentType, setDocumentType] = useState<KycDocumentType>('GHANA_CARD');
-  const [documentNumber, setDocumentNumber] = useState('');
-  const [addressLine, setAddressLine] = useState('');
-  const [city, setCity] = useState('');
-  const [region, setRegion] = useState<GhanaRegion>('greater_accra');
-  const [occupation, setOccupation] = useState('');
-  const [businessName, setBusinessName] = useState('');
-  const [businessRegistrationNumber, setBusinessRegistrationNumber] = useState('');
-  const [tin, setTin] = useState('');
+  // Resume from the saved draft (or a rejected application being corrected).
+  const [dateOfBirth, setDateOfBirth] = useState(state.kyc.dateOfBirth ?? '');
+  const [documentType, setDocumentType] = useState<KycDocumentType>(
+    state.kyc.documentType ?? 'GHANA_CARD',
+  );
+  const [documentNumber, setDocumentNumber] = useState(state.kyc.documentNumber ?? '');
+  const [addressLine, setAddressLine] = useState(state.kyc.addressLine ?? '');
+  const [city, setCity] = useState(state.kyc.city ?? '');
+  const [region, setRegion] = useState<GhanaRegion>(state.kyc.region ?? 'greater_accra');
+  const [occupation, setOccupation] = useState(state.kyc.occupation ?? '');
+  const [businessName, setBusinessName] = useState(state.kyc.businessName ?? '');
+  const [businessRegistrationNumber, setBusinessRegistrationNumber] = useState(
+    state.kyc.businessRegistrationNumber ?? '',
+  );
+  const [tin, setTin] = useState(state.kyc.tin ?? '');
   const submit = useMutation({ mutationFn: onSubmit });
+  const draft = useMutation({ mutationFn: onSaveDraft });
+  const busy = submit.isPending || draft.isPending;
+  const error = submit.error ?? draft.error;
+
+  function clearFeedback() {
+    submit.reset();
+    draft.reset();
+  }
 
   function send(event: FormEvent) {
     event.preventDefault();
@@ -501,6 +570,23 @@ function KycStep({
       ...(needsBusiness && tin.trim() ? { tin: tin.trim() } : {}),
     };
     submit.mutate(input);
+  }
+
+  function saveForLater() {
+    draft.mutate({
+      dateOfBirth,
+      documentType,
+      documentNumber: documentNumber.trim(),
+      addressLine: addressLine.trim(),
+      city: city.trim(),
+      region,
+      occupation: occupation.trim(),
+      ...(needsBusiness ? { businessName: businessName.trim() } : {}),
+      ...(needsRegistration
+        ? { businessRegistrationNumber: businessRegistrationNumber.trim() }
+        : {}),
+      ...(needsBusiness ? { tin: tin.trim() } : {}),
+    });
   }
 
   return (
@@ -556,10 +642,10 @@ function KycStep({
           value={dateOfBirth}
           onChange={(event) => {
             setDateOfBirth(event.target.value);
-            submit.reset();
+            clearFeedback();
           }}
           required
-          disabled={submit.isPending}
+          disabled={busy}
         />
         <div className="form-row">
           <div className="field-group">
@@ -568,8 +654,11 @@ function KycStep({
               id="kyc-document-type"
               className="field-input"
               value={documentType}
-              onChange={(event) => setDocumentType(event.target.value as KycDocumentType)}
-              disabled={submit.isPending}
+              onChange={(event) => {
+                setDocumentType(event.target.value as KycDocumentType);
+                clearFeedback();
+              }}
+              disabled={busy}
             >
               {(Object.keys(DOCUMENT_TYPE_LABELS) as KycDocumentType[]).map((type) => (
                 <option key={type} value={type}>
@@ -586,12 +675,12 @@ function KycStep({
               value={documentNumber}
               onChange={(event) => {
                 setDocumentNumber(event.target.value);
-                submit.reset();
+                clearFeedback();
               }}
               minLength={4}
               maxLength={40}
               required
-              disabled={submit.isPending}
+              disabled={busy}
             />
           </div>
         </div>
@@ -608,12 +697,12 @@ function KycStep({
           value={addressLine}
           onChange={(event) => {
             setAddressLine(event.target.value);
-            submit.reset();
+            clearFeedback();
           }}
           minLength={3}
           maxLength={160}
           required
-          disabled={submit.isPending}
+          disabled={busy}
         />
         <div className="form-row">
           <div className="field-group">
@@ -625,12 +714,12 @@ function KycStep({
               value={city}
               onChange={(event) => {
                 setCity(event.target.value);
-                submit.reset();
+                clearFeedback();
               }}
               minLength={2}
               maxLength={80}
               required
-              disabled={submit.isPending}
+              disabled={busy}
             />
           </div>
           <div className="field-group">
@@ -639,8 +728,11 @@ function KycStep({
               id="kyc-region"
               className="field-input"
               value={region}
-              onChange={(event) => setRegion(event.target.value as GhanaRegion)}
-              disabled={submit.isPending}
+              onChange={(event) => {
+                setRegion(event.target.value as GhanaRegion);
+                clearFeedback();
+              }}
+              disabled={busy}
             >
               {(Object.keys(REGION_LABELS) as GhanaRegion[]).map((key) => (
                 <option key={key} value={key}>
@@ -658,11 +750,11 @@ function KycStep({
           value={occupation}
           onChange={(event) => {
             setOccupation(event.target.value);
-            submit.reset();
+            clearFeedback();
           }}
           minLength={2}
           maxLength={80}
-          disabled={submit.isPending}
+          disabled={busy}
         />
           </div>
         </fieldset>
@@ -678,12 +770,12 @@ function KycStep({
                 value={businessName}
                 onChange={(event) => {
                   setBusinessName(event.target.value);
-                  submit.reset();
+                  clearFeedback();
                 }}
                 minLength={2}
                 maxLength={120}
                 required
-                disabled={submit.isPending}
+                disabled={busy}
               />
               {definition.needsRegistrationNumber ? null : (
                 <p className="field-hint">
@@ -699,12 +791,12 @@ function KycStep({
                     value={businessRegistrationNumber}
                     onChange={(event) => {
                       setBusinessRegistrationNumber(event.target.value);
-                      submit.reset();
+                      clearFeedback();
                     }}
                     minLength={2}
                     maxLength={60}
                     required
-                    disabled={submit.isPending}
+                    disabled={busy}
                   />
                 </>
               ) : null}
@@ -715,22 +807,36 @@ function KycStep({
                 value={tin}
                 onChange={(event) => {
                   setTin(event.target.value);
-                  submit.reset();
+                  clearFeedback();
                 }}
                 minLength={2}
                 maxLength={40}
-                disabled={submit.isPending}
+                disabled={busy}
               />
             </div>
           </fieldset>
         ) : null}
-        {submit.error ? (
+        {error ? (
           <p role="alert" className="form-error">
-            {friendlyError(submit.error, 'We could not submit your details. Please try again.')}
+            {friendlyError(error, 'We could not save your details. Please try again.')}
           </p>
         ) : null}
-        <button type="submit" className="button red onboarding-submit" disabled={submit.isPending}>
+        {draft.isSuccess ? (
+          <p role="status" className="field-hint">
+            Saved for later. Pick up from this page anytime, or{' '}
+            <Link href="/account">go to your workspace</Link>.
+          </p>
+        ) : null}
+        <button type="submit" className="button red onboarding-submit" disabled={busy}>
           {submit.isPending ? 'Submitting…' : 'Submit for review'} <ArrowRight size={16} />
+        </button>
+        <button
+          type="button"
+          className="button navy onboarding-submit"
+          disabled={busy}
+          onClick={saveForLater}
+        >
+          {draft.isPending ? 'Saving…' : 'Save for later'}
         </button>
       </form>
     </section>

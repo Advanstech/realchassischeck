@@ -17,7 +17,10 @@ export type BuyerCategory = NonNullable<OnboardingState['category']>;
 export type KycStatus = OnboardingState['kycStatus'];
 export type OnboardingCategoryInput = components['schemas']['OnboardingCategoryDto'];
 export type OnboardingBioInput = components['schemas']['OnboardingBioDto'];
+export type OnboardingBioDraftInput = components['schemas']['OnboardingBioDraftDto'];
 export type OnboardingKycInput = components['schemas']['OnboardingKycDto'];
+export type OnboardingKycDraftInput = components['schemas']['OnboardingKycDraftDto'];
+export type OnboardingKycView = OnboardingState['kyc'];
 export type KycDocumentType = OnboardingKycInput['documentType'];
 export type GhanaRegion = OnboardingKycInput['region'];
 
@@ -60,6 +63,18 @@ export function saveBio(input: OnboardingBioInput): Promise<OnboardingState> {
   });
 }
 
+/** "Save for later" on the bio step: partial values are kept on the account. */
+export function saveBioDraft(input: OnboardingBioDraftInput): Promise<OnboardingState> {
+  return withSessionRefresh(async () => {
+    const { data, error, response } = await client.POST('/api/v1/onboarding/bio/draft', {
+      body: input,
+      headers: correlation(),
+    });
+    if (error !== undefined || !data) throw requestError(response, error);
+    return data;
+  });
+}
+
 export function submitKyc(input: OnboardingKycInput): Promise<OnboardingState> {
   return withSessionRefresh(async () => {
     const { data, error, response } = await client.POST('/api/v1/onboarding/kyc', {
@@ -69,6 +84,32 @@ export function submitKyc(input: OnboardingKycInput): Promise<OnboardingState> {
     if (error !== undefined || !data) throw requestError(response, error);
     return data;
   });
+}
+
+/** "Save for later" on the identity check: stored as a draft, never reviewed. */
+export function saveKycDraft(input: OnboardingKycDraftInput): Promise<OnboardingState> {
+  return withSessionRefresh(async () => {
+    const { data, error, response } = await client.POST('/api/v1/onboarding/kyc/draft', {
+      body: input,
+      headers: correlation(),
+    });
+    if (error !== undefined || !data) throw requestError(response, error);
+    return data;
+  });
+}
+
+/**
+ * Older accounts store only a single full name. Splitting it lets the bio step
+ * still prefill first and last name; the buyer can correct either field.
+ */
+export function splitFullName(fullName: string | null | undefined): {
+  firstName: string;
+  lastName: string;
+} {
+  const parts = (fullName ?? '').trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return { firstName: '', lastName: '' };
+  const [firstName = '', ...rest] = parts;
+  return { firstName, lastName: rest.join(' ') };
 }
 
 /**

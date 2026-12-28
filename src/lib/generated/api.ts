@@ -263,6 +263,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/onboarding/bio/draft": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Step 2: save bio details for later without finishing the step */
+        post: operations["OnboardingController_saveBioDraft"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/onboarding/kyc": {
         parameters: {
             query?: never;
@@ -274,6 +291,23 @@ export interface paths {
         put?: never;
         /** Step 3: submit KYC details for review */
         post: operations["OnboardingController_submitKyc"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/onboarding/kyc/draft": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Step 3: save KYC details for later without submitting for review */
+        post: operations["OnboardingController_saveKycDraft"];
         delete?: never;
         options?: never;
         head?: never;
@@ -878,6 +912,20 @@ export interface components {
                 email: string | null;
                 phone: string | null;
             };
+            kyc: {
+                dateOfBirth: string | null;
+                /** @enum {string|null} */
+                documentType: "GHANA_CARD" | "PASSPORT" | "DRIVER_LICENSE" | "VOTER_ID" | null;
+                documentNumber: string | null;
+                addressLine: string | null;
+                city: string | null;
+                /** @enum {string|null} */
+                region: "greater_accra" | "ashanti" | "western" | "western_north" | "central" | "eastern" | "volta" | "oti" | "northern" | "savannah" | "north_east" | "upper_east" | "upper_west" | "bono" | "bono_east" | "ahafo" | null;
+                occupation: string | null;
+                businessName: string | null;
+                businessRegistrationNumber: string | null;
+                tin: string | null;
+            };
             hasAccountType: boolean;
             hasBio: boolean;
             hasKyc: boolean;
@@ -899,6 +947,12 @@ export interface components {
             email: string;
             phone: string;
         };
+        OnboardingBioDraftDto: {
+            firstName?: string;
+            lastName?: string;
+            email?: string;
+            phone?: string;
+        };
         OnboardingKycDto: {
             dateOfBirth: string;
             /** @enum {string} */
@@ -908,6 +962,20 @@ export interface components {
             city: string;
             /** @enum {string} */
             region: "greater_accra" | "ashanti" | "western" | "western_north" | "central" | "eastern" | "volta" | "oti" | "northern" | "savannah" | "north_east" | "upper_east" | "upper_west" | "bono" | "bono_east" | "ahafo";
+            occupation?: string;
+            businessName?: string;
+            businessRegistrationNumber?: string;
+            tin?: string;
+        };
+        OnboardingKycDraftDto: {
+            dateOfBirth?: string;
+            /** @enum {string} */
+            documentType?: "GHANA_CARD" | "PASSPORT" | "DRIVER_LICENSE" | "VOTER_ID";
+            documentNumber?: string;
+            addressLine?: string;
+            city?: string;
+            /** @enum {string} */
+            region?: "greater_accra" | "ashanti" | "western" | "western_north" | "central" | "eastern" | "volta" | "oti" | "northern" | "savannah" | "north_east" | "upper_east" | "upper_west" | "bono" | "bono_east" | "ahafo";
             occupation?: string;
             businessName?: string;
             businessRegistrationNumber?: string;
@@ -2137,6 +2205,43 @@ export interface operations {
             };
         };
     };
+    OnboardingController_saveBioDraft: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OnboardingBioDraftDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OnboardingStateDto"];
+                };
+            };
+            /** @description Missing, expired or revoked buyer session. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description ACCOUNT_CONTACT_TAKEN: phone or email belongs to another account. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     OnboardingController_submitKyc: {
         parameters: {
             query?: never;
@@ -2166,6 +2271,43 @@ export interface operations {
                 content?: never;
             };
             /** @description KYC_REQUIRED, KYC_ALREADY_SUBMITTED or validation failure. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    OnboardingController_saveKycDraft: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OnboardingKycDraftDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OnboardingStateDto"];
+                };
+            };
+            /** @description Missing, expired or revoked buyer session. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description KYC_ALREADY_SUBMITTED: application is pending review or verified. */
             409: {
                 headers: {
                     [name: string]: unknown;

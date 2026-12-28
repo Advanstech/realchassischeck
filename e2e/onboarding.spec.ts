@@ -6,7 +6,9 @@ const PASSWORD_LOGIN = /\/api\/v1\/auth\/password\/login$/;
 const AUTH_ME = /\/api\/v1\/auth\/me$/;
 const ONBOARDING = /\/api\/v1\/onboarding$/;
 const CATEGORY = /\/api\/v1\/onboarding\/category$/;
+const BIO_DRAFT = /\/api\/v1\/onboarding\/bio\/draft$/;
 const KYC = /\/api\/v1\/onboarding\/kyc$/;
+const KYC_DRAFT = /\/api\/v1\/onboarding\/kyc\/draft$/;
 const ORDERS = /\/api\/v1\/orders(\?.*)?$/;
 const BASE_URL = process.env.E2E_BASE_URL ?? 'http://localhost:3000';
 
@@ -45,6 +47,18 @@ interface OnboardingFixture {
     lastName: string | null;
     email: string | null;
     phone: string | null;
+  };
+  kyc: {
+    dateOfBirth: string | null;
+    documentType: string | null;
+    documentNumber: string | null;
+    addressLine: string | null;
+    city: string | null;
+    region: string | null;
+    occupation: string | null;
+    businessName: string | null;
+    businessRegistrationNumber: string | null;
+    tin: string | null;
   };
   hasAccountType: boolean;
   hasBio: boolean;
@@ -96,6 +110,21 @@ function freshAccount(): BuyerAccount {
   };
 }
 
+function emptyKyc(): OnboardingFixture['kyc'] {
+  return {
+    dateOfBirth: null,
+    documentType: null,
+    documentNumber: null,
+    addressLine: null,
+    city: null,
+    region: null,
+    occupation: null,
+    businessName: null,
+    businessRegistrationNumber: null,
+    tin: null,
+  };
+}
+
 function initialState(account: BuyerAccount): OnboardingFixture {
   return {
     accountType: account.accountType,
@@ -111,6 +140,7 @@ function initialState(account: BuyerAccount): OnboardingFixture {
       email: account.email,
       phone: account.phone,
     },
+    kyc: emptyKyc(),
     hasAccountType: false,
     hasBio: Boolean(account.firstName && account.lastName && account.email && account.phone),
     hasKyc: false,
@@ -126,8 +156,11 @@ function initialState(account: BuyerAccount): OnboardingFixture {
  * fills the bio from the submitted details, so (as on the real API) the wizard
  * moves straight from account type to KYC.
  */
-async function mockBuyerFlow(page: Page) {
-  let account = freshAccount();
+async function mockBuyerFlow(
+  page: Page,
+  options: { readonly account?: Partial<BuyerAccount> } = {},
+) {
+  let account: BuyerAccount = { ...freshAccount(), ...options.account };
   let state = initialState(account);
   const registrations: Record<string, unknown>[] = [];
   const passwordLogins: Record<string, unknown>[] = [];
@@ -199,7 +232,34 @@ async function mockBuyerFlow(page: Page) {
       kycStatus,
       kycLevel: 1,
       hasAccountType: true,
-      nextStep: 'KYC',
+      nextStep: state.hasBio ? 'KYC' : 'BIO',
+    };
+    return json(route, state);
+  });
+  await page.route(BIO_DRAFT, (route) => {
+    const body = route.request().postDataJSON() as Record<string, string>;
+    const bio = {
+      firstName: body.firstName?.trim() || state.bio.firstName,
+      lastName: body.lastName?.trim() || state.bio.lastName,
+      email: body.email?.trim() || state.bio.email,
+      phone: body.phone?.trim() || state.bio.phone,
+    };
+    const complete = Boolean(bio.firstName && bio.lastName && bio.email && bio.phone);
+    account = {
+      ...account,
+      firstName: bio.firstName,
+      lastName: bio.lastName,
+      name: [bio.firstName, bio.lastName].filter(Boolean).join(' ').trim() || account.name,
+      email: bio.email,
+      phone: bio.phone,
+    };
+    state = {
+      ...state,
+      bio,
+      hasBio: complete,
+      ...(complete
+        ? { nextStep: 'KYC' as const, kycLevel: 1, kycStatus: 'IN_PROGRESS' as const }
+        : {}),
     };
     return json(route, state);
   });
@@ -213,6 +273,26 @@ async function mockBuyerFlow(page: Page) {
       submittedAt: '2026-12-25T10:00:00.000Z',
     };
     account = { ...account, kycStatus: 'PENDING_REVIEW', kycLevel: 2 };
+    return json(route, state);
+  });
+  await page.route(KYC_DRAFT, (route) => {
+    const body = route.request().postDataJSON() as Record<string, string>;
+    state = {
+      ...state,
+      kyc: {
+        dateOfBirth: body.dateOfBirth?.trim() || state.kyc.dateOfBirth,
+        documentType: body.documentType ?? state.kyc.documentType,
+        documentNumber: body.documentNumber?.trim().toUpperCase() || state.kyc.documentNumber,
+        addressLine: body.addressLine?.trim() || state.kyc.addressLine,
+        city: body.city?.trim() || state.kyc.city,
+        region: body.region ?? state.kyc.region,
+        occupation: body.occupation?.trim() || state.kyc.occupation,
+        businessName: body.businessName?.trim() || state.kyc.businessName,
+        businessRegistrationNumber:
+          body.businessRegistrationNumber?.trim() || state.kyc.businessRegistrationNumber,
+        tin: body.tin?.trim() || state.kyc.tin,
+      },
+    };
     return json(route, state);
   });
   await page.route(ORDERS, (route) => json(route, { orders: [] }));
@@ -292,6 +372,68 @@ test('password registration walks a buyer through onboarding into the workspace'
   await expect(page.getByRole('heading', { name: 'Hello, Ama Mensah.', level: 1 })).toBeVisible();
   await expect(page.getByRole('heading', { name: /Identity check pending review/ })).toBeVisible();
   await capture(page, 'account-dashboard-desktop');
+});
+
+test('an email-only buyer sees their email prefilled and saves bio and KYC drafts for later', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  // OTP-style sign-up: the account has an email but no first/last name or phone yet.
+  await mockBuyerFlow(page, {
+    account: { firstName: null, lastName: null, name: null, phone: null },
+  });
+
+  await page.goto('/login');
+  await page.getByLabel('Email address').fill('ama@example.com');
+  await page.getByLabel('Password', { exact: true }).fill('Secret123');
+  await page.getByRole('button', { name: 'Sign in with password' }).click();
+  await expect(page).toHaveURL(/\/account$/);
+
+  await page.goto('/onboarding');
+  await page.getByRole('button', { name: /Individual/ }).click();
+  await expect(page.getByRole('heading', { name: 'Your details', level: 2 })).toBeVisible();
+
+  // What we already know is prefilled; nothing the buyer has not given is invented.
+  const firstName = page.getByLabel('First name');
+  const lastName = page.getByLabel('Last name');
+  const email = page.getByLabel('Email address');
+  const phone = page.getByLabel('Phone number');
+  await expect(firstName).toHaveValue('');
+  await expect(lastName).toHaveValue('');
+  await expect(email).toHaveValue('ama@example.com');
+  await expect(phone).toHaveValue('');
+
+  // Partial details survive leaving and come back when the buyer returns.
+  await firstName.fill('Ama');
+  await lastName.fill('Mensah');
+  await page.getByRole('button', { name: 'Save for later' }).click();
+  await expect(page.getByText('Saved for later.')).toBeVisible();
+  await page.reload();
+  await expect(firstName).toHaveValue('Ama');
+  await expect(lastName).toHaveValue('Mensah');
+  await expect(email).toHaveValue('ama@example.com');
+
+  await phone.fill('024 123 4567');
+  await page.getByRole('button', { name: 'Save for later' }).click();
+  await expect(page.getByRole('heading', { name: 'Identity check', level: 2 })).toBeVisible();
+
+  await page.getByLabel('Date of birth').fill('1990-05-12');
+  await page.getByLabel('Document number').fill('GHA-123456789-0');
+  await page.getByLabel('Street address').fill('12 Oxford Street');
+  await page.getByLabel('City or town').fill('Accra');
+  await page.getByRole('button', { name: 'Save for later' }).click();
+  await expect(page.getByText('Saved for later.')).toBeVisible();
+  await expect(page.locator('.kyc-status-strip')).toContainText('In progress');
+
+  // Reloading resumes the identity check from the saved draft, not yet submitted.
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'Identity check', level: 2 })).toBeVisible();
+  await expect(page.getByLabel('Date of birth')).toHaveValue('1990-05-12');
+  await expect(page.getByLabel('Document number')).toHaveValue('GHA-123456789-0');
+  await expect(page.getByLabel('Street address')).toHaveValue('12 Oxford Street');
+  await expect(page.getByLabel('City or town')).toHaveValue('Accra');
+  await expect(page.getByRole('button', { name: 'Submit for review' })).toBeVisible();
+  await expect(page.locator('.kyc-status-strip')).toContainText('In progress');
 });
 
 test('business onboarding asks for business details and fits 360 px', async ({ page }) => {
