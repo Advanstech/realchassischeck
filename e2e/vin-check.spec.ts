@@ -20,12 +20,12 @@ test('main navigation opens the dedicated VIN check with the shared lookup', asy
   await expect(heroInput).toBeVisible();
   await expect(heroInput).toBeEditable();
   await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', {
-    name: 'VIN check',
+    name: 'Check a VIN',
     exact: true,
   }).click();
 
   await expect(page).toHaveURL(/\/vin-check$/);
-  await expect(page).toHaveTitle('Free VIN check | Real Chassis Check');
+  await expect(page).toHaveTitle('Free VIN & chassis number check in Ghana — vehicle history report | Real Chassis Check');
   await expect(
     page.getByRole('heading', { name: 'The VIN is small. The story isn’t.', level: 1 }),
   ).toBeVisible();
@@ -165,7 +165,7 @@ test('mobile navigation opens and closes at the VIN check destination', async ({
   await page.goto('/');
   await page.getByRole('button', { name: 'Open navigation' }).click();
   await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', {
-    name: 'VIN check',
+    name: 'Check a VIN',
     exact: true,
   }).click();
 

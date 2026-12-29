@@ -155,6 +155,7 @@ export function HomeView() {
                 has a story.
                 <br />
                 <span>Know yours.</span>
+                <span className="sr-only">Check a VIN or chassis number with Real Chassis Check, Ghana’s vehicle history report.</span>
               </h1>
               <p className="hero-description">
                 Look beyond the bodywork. Verify a VIN and uncover the history that matters — before

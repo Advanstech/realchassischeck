@@ -13,22 +13,16 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 import { SiteShell } from '@/components/site-shell';
+import { JsonLd } from '@/components/json-ld';
+import { organisationSchema, pageMetadata } from '@/lib/seo';
 import { CompanyScrollEffects } from './company-scroll-effects';
 
-const description =
-  'Real Chassis Check is building a Ghana-focused vehicle history platform to help buyers and businesses make clearer, more informed decisions.';
-
-export const metadata: Metadata = {
-  title: { absolute: 'Our company & mission | Real Chassis Check' },
-  description,
-  openGraph: {
-    title: 'Real Chassis Check — Built for trust. Designed for Ghana.',
-    description:
-      'Our mission is to make vehicle history easier to understand, more accessible and relevant to Ghanaian buyers and businesses.',
-    type: 'website',
-  },
-  twitter: { card: 'summary_large_image' },
-};
+export const metadata: Metadata = pageMetadata({
+  title: 'About Real Chassis Check — vehicle history reports built for Ghana',
+  description:
+    'Real Chassis Check is a Ghana-built vehicle history platform helping buyers, dealers and importers check VIN and chassis numbers and review available records before a purchase.',
+  path: '/company',
+});
 
 const goals = [
   {
@@ -120,6 +114,7 @@ const principles = [
 export default function CompanyPage() {
   return (
     <SiteShell>
+      <JsonLd data={organisationSchema()} />
       <main className="company-page" id="main">
         <CompanyScrollEffects />
         <section className="company-hero">

@@ -7,6 +7,7 @@ import { getMessages, getTranslations } from 'next-intl/server';
 import { Providers } from '@/components/providers';
 import { PwaLifecycle } from '@/components/pwa/pwa-lifecycle';
 import { THEME_BOOT_SCRIPT } from '@/lib/theme';
+import { OG_IMAGE, SITE_NAME, siteUrl } from '@/lib/seo';
 import './globals.css';
 
 // Variable DM Sans; weights 450–750 used by the design resolve from the same file.
@@ -19,11 +20,19 @@ const dmSans = DM_Sans({
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations('brand');
   return {
+    metadataBase: new URL(`${siteUrl()}/`),
     title: { default: t('name'), template: `%s · ${t('name')}` },
     description: t('tagline'),
     applicationName: t('name'),
     manifest: '/manifest.webmanifest',
     appleWebApp: { capable: true, title: 'RCC', statusBarStyle: 'default' },
+    alternates: { canonical: '/' },
+    openGraph: {
+      type: 'website',
+      siteName: SITE_NAME,
+      images: [{ url: OG_IMAGE.url, width: OG_IMAGE.width, height: OG_IMAGE.height, alt: OG_IMAGE.alt }],
+    },
+    twitter: { card: 'summary_large_image', images: [{ url: OG_IMAGE.url, alt: OG_IMAGE.alt }] },
     icons: {
       icon: [
         { url: '/favicon.ico' },

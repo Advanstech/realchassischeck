@@ -42,6 +42,7 @@ import {
   type PointerEvent as ReactPointerEvent,
 } from 'react';
 import { LookupCard } from '@/components/lookup-card';
+import { FaqSection } from '@/components/faq-section';
 import type { PreviewPayload, PreviewStatus } from '@/lib/api';
 import { describeVerificationRoute } from '@/lib/routing';
 
@@ -385,17 +386,22 @@ export function VinCheckExperience() {
         <div className="vin-hero-glow" aria-hidden="true" />
         <div className="container vin-check-hero-grid">
           <div className="vin-check-hero-copy">
+            <nav className="eyebrow inverse" aria-label="Breadcrumb">
+              <Link href="/">Home</Link> <span aria-hidden="true">/</span> VIN check
+            </nav>
             <span className="eyebrow inverse">
-              <span className="vin-live-dot" /> FREE VIN CHECK · NO ACCOUNT NEEDED
+              <span className="vin-live-dot" /> FREE VIN &amp; CHASSIS NUMBER CHECK · GHANA · NO ACCOUNT NEEDED
             </span>
             <h1 id="vin-check-title">
               The VIN is small.
               <br />
               <span>The story isn’t.</span>
+              <span className="sr-only">Check any VIN or chassis number with Real Chassis Check, Ghana’s vehicle history report.</span>
             </h1>
             <p>
-              See beyond the bodywork. Start with 17 characters and follow the real trail to
-              vehicle identity, available records and source coverage.
+              Every VIN or chassis number tells a story. Start with the 17 characters and follow
+              the real trail to vehicle identity, available records and source coverage — free,
+              before you buy.
             </p>
             <LookupCard
               variant="immersive"
@@ -549,6 +555,8 @@ export function VinCheckExperience() {
           </Link>
         </aside>
       </section>
+
+      <FaqSection id="vin-faqs" />
       </main>
     </LazyMotion>
   );

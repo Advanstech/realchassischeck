@@ -1,19 +1,19 @@
-import type { Metadata } from 'next';
+import { JsonLd } from '@/components/json-ld';
+import { pageMetadata, webSiteSchema } from '@/lib/seo';
 import { HomeView } from './home-view';
 
-export const metadata: Metadata = {
-  title: { absolute: 'Real Chassis Check — Know the history. Drive with confidence.' },
+export const metadata = pageMetadata({
+  title: 'VIN & chassis number check in Ghana | Real Chassis Check',
   description:
-    'Run a live VIN check and explore vehicle history reports for individuals, dealers and import businesses.',
-  openGraph: {
-    title: 'Real Chassis Check — Every vehicle has a story.',
-    description:
-      'Know what is behind the wheel with VIN checks and detailed vehicle history dossiers.',
-    type: 'website',
-  },
-  twitter: { card: 'summary_large_image' },
-};
+    'Check any vehicle’s VIN or chassis number with Real Chassis Check, Ghana’s vehicle history platform. Free identity preview, then a detailed history report before you buy.',
+  path: '/',
+});
 
 export default function Page() {
-  return <HomeView />;
+  return (
+    <>
+      <JsonLd data={webSiteSchema()} />
+      <HomeView />
+    </>
+  );
 }

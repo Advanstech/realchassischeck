@@ -2,21 +2,34 @@ import type { Metadata } from 'next';
 import { ArrowRight, MapPin, Navigation } from 'lucide-react';
 import Link from 'next/link';
 import { FaqSection } from '@/components/faq-section';
+import { JsonLd } from '@/components/json-ld';
 import { SiteShell } from '@/components/site-shell';
+import { breadcrumbSchema, faqSchema, pageMetadata, schemaGraph } from '@/lib/seo';
+import { FAQ_ENTRIES } from '@/lib/faq';
 
 const MAP_QUERY = 'Caveman, East Legon, Accra';
 const MAP_URL = `https://www.google.com/maps?q=${encodeURIComponent(MAP_QUERY)}&output=embed`;
 const DIRECTIONS_URL = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(MAP_QUERY)}`;
 
-export const metadata: Metadata = {
-  title: { absolute: 'Help & contact | Real Chassis Check' },
+export const metadata: Metadata = pageMetadata({
+  title: 'VIN check help & FAQs — how to check a chassis number in Ghana | Real Chassis Check',
   description:
-    'Get help with Real Chassis Check, read frequently asked questions, or find us at Caveman, East Legon, Accra.',
-};
+    'Answers on VIN and chassis number checks, report coverage and payments, plus how to reach Real Chassis Check at Caveman, East Legon, Accra.',
+  path: '/help',
+});
 
 export default function HelpPage() {
   return (
     <SiteShell>
+      <JsonLd
+        data={schemaGraph([
+          breadcrumbSchema([
+            { name: 'Home', path: '/' },
+            { name: 'Help & FAQs', path: '/help' },
+          ]),
+          faqSchema(FAQ_ENTRIES),
+        ])}
+      />
       <main className="inner-page help-page" id="main">
         <section className="page-hero help-hero">
           <div className="container">

@@ -8011,6 +8011,10 @@ textarea.field-input {
   opacity: 0;
   transform: scale(0.992);
 }
+.vin-check-page .faq-section {
+  padding-top: 64px;
+  border-top: 1px solid var(--border);
+}
 .vin-check-hero {
   position: relative;
   isolation: isolate;

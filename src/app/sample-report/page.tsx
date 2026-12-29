@@ -15,11 +15,14 @@ import { AnansiCompanion } from '@/components/anansi-companion';
 import { CountryName } from '@/components/country-name';
 import { SiteShell } from '@/components/site-shell';
 import { SAMPLE_VIN } from '@/lib/vin';
+import { pageMetadata } from '@/lib/seo';
 
-export const metadata: Metadata = {
-  title: { absolute: 'Sample vehicle report — Real Chassis Check' },
-  description: 'Explore an illustrative Real Chassis Check vehicle identity and history report.',
-};
+export const metadata: Metadata = pageMetadata({
+  title: 'Sample vehicle history report — see what a VIN check reveals | Real Chassis Check',
+  description:
+    'See an illustrative Real Chassis Check report: vehicle identity, accident and damage, mileage, ownership, title and recall sections built from a VIN or chassis number.',
+  path: '/sample-report',
+});
 
 const sections = [
   {

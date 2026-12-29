@@ -63,7 +63,7 @@ function SiteHeader() {
           </Link>
           <nav className={menu ? 'nav-links is-open' : 'nav-links'} aria-label="Main navigation">
             <Link href="/vin-check" onClick={closeMenu}>
-              VIN check
+              Check a VIN
             </Link>
             <Link href="/#how-it-works" onClick={closeMenu}>
               How it works
@@ -128,6 +128,12 @@ function SiteFooter() {
         <span className="footer-copyright">© {new Date().getFullYear()} Real Chassis Check</span>
         <Link href="/help">
           Help & FAQs <ArrowUpRight size={13} />
+        </Link>
+        <Link href="/sample-report">
+          Sample vehicle history report <ArrowUpRight size={13} />
+        </Link>
+        <Link href="/company">
+          About Real Chassis Check <ArrowUpRight size={13} />
         </Link>
       </footer>
       <div className="demo-notice">
