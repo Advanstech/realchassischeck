@@ -13,9 +13,13 @@ describe('seo helpers', () => {
     expect(absoluteUrl('/vin-check')).toBe('https://realchassischeck.example/vin-check');
   });
 
+  it('defaults the canonical origin to the live www site', () => {
+    expect(siteUrl()).toBe('https://www.realchassischeck.com');
+    expect(absoluteUrl('/vin-check')).toBe('https://www.realchassischeck.com/vin-check');
+  });
   it('gives every public page a canonical URL and social preview image', () => {
     const metadata = pageMetadata({ title: 'Free VIN check', description: 'Check a VIN.', path: '/vin-check' });
-    expect(metadata.alternates?.canonical).toBe('http://localhost:3000/vin-check');
+    expect(metadata.alternates?.canonical).toBe('https://www.realchassischeck.com/vin-check');
     expect((metadata.openGraph?.images as { url: string }[])[0]?.url).toBe('/og-image-1200x630.png');
   });
 

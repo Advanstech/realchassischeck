@@ -14,18 +14,17 @@ export const SITE_NAME = 'Real Chassis Check';
 export const OG_IMAGE = { url: '/og-image-1200x630.png', width: 1200, height: 630, alt: 'Real Chassis Check — Every vehicle has a story.' };
 
 /**
- * The canonical origin of the deployed site. NEXT_PUBLIC_SITE_URL is the one
- * setting deployment owns; it feeds canonical URLs, Open Graph, the sitemap and
- * robots.txt. A production build without it refuses to produce wrong canonical
- * URLs, so the deploy fails loudly instead of indexing the wrong host.
+ * Canonical origin of the public site. The apex realchassischeck.com 308-redirects
+ * to www, so www is the origin every canonical, Open Graph URL, sitemap entry and
+ * robots.txt host must use. NEXT_PUBLIC_SITE_URL overrides this only for special
+ * deployments; canonicals deliberately stay on the live origin in dev and previews
+ * so copies never compete with production in search.
  */
+const DEFAULT_SITE_URL = 'https://www.realchassischeck.com';
+
 export function siteUrl(): string {
   const configured = process.env.NEXT_PUBLIC_SITE_URL?.trim();
-  if (configured) return configured.replace(/\/+$/, '');
-  if (process.env.NODE_ENV === 'production') {
-    throw new Error('NEXT_PUBLIC_SITE_URL must be set in production: it is the canonical origin used by the sitemap, robots.txt and page metadata');
-  }
-  return 'http://localhost:3000';
+  return (configured || DEFAULT_SITE_URL).replace(/\/+$/, '');
 }
 
 export function absoluteUrl(path: string): string {
