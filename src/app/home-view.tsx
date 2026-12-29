@@ -7,13 +7,11 @@ import {
   Building2,
   Car,
   Check,
-  ChevronDown,
   CircleCheck,
   FileSearch,
   FileText,
   Gauge,
   Globe2,
-  History,
   Info,
   Search,
   ShieldCheck,
@@ -172,45 +170,6 @@ export function HomeView() {
             <div className="hero-visual">
               <div className="visual-orbit" />
               {SHOW_ANANSI_HERO ? <AnansiHero /> : null}
-              <div className="report-float">
-                <div className="float-head">
-                  <div className="mini-brand">
-                    <ShieldCheck size={17} /> VEHICLE HISTORY
-                  </div>
-                  <span className="demo-pill">SAMPLE</span>
-                </div>
-                <div className="float-title">
-                  A clearer picture.
-                  <br />
-                  <strong>A confident decision.</strong>
-                </div>
-                <div className="float-row">
-                  <span>
-                    <CircleCheck /> Vehicle identity
-                  </span>
-                  <span>Verified</span>
-                </div>
-                <div className="float-row">
-                  <span>
-                    <History /> Ownership records
-                  </span>
-                  <ChevronDown size={13} />
-                </div>
-                <div className="float-row">
-                  <span>
-                    <Gauge /> Mileage history
-                  </span>
-                  <ChevronDown size={13} />
-                </div>
-                <div className="float-row">
-                  <span>
-                    <ShieldCheck /> Title & damage
-                  </span>
-                  <ChevronDown size={13} />
-                </div>
-                <div className="barcode">▎▌▏▎▍▌▏▍▎▍▏▌▎▌▏▍▌▎▏▍▎▌▏▍▎</div>
-                <span className="barcode-caption">THE DETAILS MAKE THE DIFFERENCE</span>
-              </div>
               {/* eslint-disable-next-line @next/next/no-img-element -- brand illustration positioned by the hero CSS */}
               <img
                 className="hero-car hero-car-vector"
@@ -393,7 +352,7 @@ export function HomeView() {
                 </article>
               ))}
             </div>
-            <Link className="button navy" href="/login">
+            <Link className="button navy" href="/register">
               Create your buyer account <ArrowUpRight size={17} />
             </Link>
             <span className="business-small">

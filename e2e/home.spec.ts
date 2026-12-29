@@ -343,3 +343,64 @@ test('company hero places its mission card beside the copy on desktop', async ({
   await expect(page.locator('.company-vision-copy')).toHaveCSS('position', 'sticky');
   await expectNoOverflow(page);
 });
+
+test('Anansi story rotates inside the vehicle history card and returns to its summary', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.clock.install();
+  await page.goto('/');
+
+  const card = page.locator('.report-float');
+  await expect(card).toContainText('A clearer picture.');
+  await expect(card).toContainText('Vehicle identity');
+  await expect(card).toContainText('Mileage history');
+  await expect(page.locator('.anansi-story')).toHaveCount(0);
+  await expect(page.locator('.anansi-peek')).toBeVisible();
+  await capture(page, 'home-anansi-card-desktop');
+
+  await page.clock.fastForward(4600);
+  await expect(card).toContainText('2003 Honda Accord EX sedan');
+  await capture(page, 'home-anansi-card-story-desktop');
+
+  await page.clock.fastForward(4500);
+  await expect(card).toContainText('Build origin');
+
+  // After the last story the card resets to its own summary.
+  await page.clock.runFor(4500 * 4);
+  await expect(card).toContainText('A clearer picture.');
+  await expect(card).toContainText('Mileage history');
+  await expectNoOverflow(page);
+});
+
+test('vehicle history card keeps its summary under reduced motion at 360 px', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/');
+
+  const card = page.locator('.report-float');
+  await expect(card).toContainText('A clearer picture.');
+  await expect(card).toContainText('Mileage history');
+  await expect(page.locator('.anansi-story')).toHaveCount(0);
+  await expectNoOverflow(page);
+  await capture(page, 'home-anansi-card-360');
+});
+
+test('home hydrates without console or page errors in production', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  page.on('console', (message) => {
+    if (message.type() !== 'error') return;
+    const text = message.text();
+    // Known cosmetic noise: the CSP blocks inline style attributes (the Next Image
+    // placeholder colour and Motion's initial transforms). Placement lives in the
+    // stylesheet and Motion re-applies transforms through the CSSOM, so nothing breaks.
+    if (text.includes('Content Security Policy directive') && text.includes('style-src')) return;
+    errors.push(text);
+  });
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.goto('/');
+  await expect(page.getByLabel('Vehicle identification number')).toBeVisible();
+  await page.waitForTimeout(2000);
+  expect(errors).toEqual([]);
+});

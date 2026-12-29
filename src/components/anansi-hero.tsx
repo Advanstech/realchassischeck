@@ -1,6 +1,6 @@
 'use client';
 
-import { Pause, Play } from 'lucide-react';
+import { ChevronDown, CircleCheck, Gauge, History, Pause, Play, ShieldCheck } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { AnansiFigure } from '@/components/anansi-figure';
 
@@ -47,8 +47,51 @@ function prefersReducedMotion(): boolean {
 
 const serverReducedMotion = () => false;
 
+/** The card's own content, shown first and returned to after the story rotation. */
+function ReportSummary() {
+  return (
+    <>
+      <div className="float-title">
+        A clearer picture.
+        <br />
+        <strong>A confident decision.</strong>
+      </div>
+      <div className="float-row">
+        <span>
+          <CircleCheck /> Vehicle identity
+        </span>
+        <span>Verified</span>
+      </div>
+      <div className="float-row">
+        <span>
+          <History /> Ownership records
+        </span>
+        <ChevronDown size={13} />
+      </div>
+      <div className="float-row">
+        <span>
+          <Gauge /> Mileage history
+        </span>
+        <ChevronDown size={13} />
+      </div>
+      <div className="float-row">
+        <span>
+          <ShieldCheck /> Title &amp; damage
+        </span>
+        <ChevronDown size={13} />
+      </div>
+    </>
+  );
+}
+
+/**
+ * Anansi tells the sample VIN story inside the vehicle history card itself:
+ * the card opens on its summary, rotates through the report sections, then
+ * settles back on the summary. The separate story card is gone.
+ */
 export function AnansiHero() {
-  const [storyIndex, setStoryIndex] = useState(0);
+  // 0 is the summary; 1..anansiStories.length are the story sections.
+  const [section, setSection] = useState(0);
   const reducedMotion = useSyncExternalStore(
     subscribeReducedMotion,
     prefersReducedMotion,
@@ -58,10 +101,11 @@ export function AnansiHero() {
   const paused = override ?? reducedMotion;
   const [blinking, setBlinking] = useState(false);
   const blinkTimer = useRef<number | null>(null);
+  const sectionCount = anansiStories.length + 1;
 
   /* Every report rotation, automatic or manual, comes with a single blink. */
-  const showStory = useCallback((next: (current: number) => number) => {
-    setStoryIndex(next);
+  const showSection = useCallback((next: (current: number) => number) => {
+    setSection(next);
     setBlinking(true);
     if (blinkTimer.current !== null) window.clearTimeout(blinkTimer.current);
     blinkTimer.current = window.setTimeout(() => setBlinking(false), BLINK_DURATION_MS);
@@ -78,53 +122,51 @@ export function AnansiHero() {
     if (paused) return;
     const timer = window.setInterval(() => {
       if (!document.hidden) {
-        showStory((current) => (current + 1) % anansiStories.length);
+        showSection((current) => (current + 1) % sectionCount);
       }
     }, STORY_INTERVAL_MS);
     return () => window.clearInterval(timer);
-  }, [paused, showStory]);
+  }, [paused, sectionCount, showSection]);
 
-  const story = anansiStories[storyIndex] ?? anansiStories[0];
+  const story = section === 0 ? null : anansiStories[section - 1];
 
   return (
     <>
       <AnansiFigure blinking={blinking} />
-      <aside className="anansi-story" aria-label="Anansi sample VIN report">
-        <div className="anansi-story-top">
-          <span>ANANSI VIN REPORT</span>
-          <span className="anansi-story-count">
-            {storyIndex + 1}/{anansiStories.length}
-          </span>
-          <button
-            type="button"
-            className="anansi-story-toggle"
-            aria-label={paused ? 'Play report rotation' : 'Pause report rotation'}
-            onClick={() => setOverride(!paused)}
-          >
-            {paused ? (
-              <Play size={10} fill="currentColor" />
-            ) : (
-              <Pause size={10} fill="currentColor" />
-            )}
-          </button>
-        </div>
-        <div className="anansi-story-copy" key={storyIndex}>
-          <strong>{story.title}</strong>
-          <p>{story.text}</p>
-        </div>
-        <div className="anansi-story-dots" aria-label="Choose an Anansi report section">
-          {anansiStories.map((item, index) => (
+      <div className="report-float" aria-label="Sample vehicle history">
+        <div className="float-head">
+          <div className="mini-brand">
+            <ShieldCheck size={17} /> VEHICLE HISTORY
+          </div>
+          <span className="float-head-actions">
+            <span className="demo-pill">SAMPLE</span>
             <button
-              key={item.title}
               type="button"
-              className={index === storyIndex ? 'is-active' : undefined}
-              aria-label={`Read report section: ${item.title}`}
-              aria-current={index === storyIndex ? 'true' : undefined}
-              onClick={() => showStory(() => index)}
-            />
-          ))}
+              className="anansi-story-toggle"
+              aria-label={paused ? 'Play report rotation' : 'Pause report rotation'}
+              onClick={() => setOverride(!paused)}
+            >
+              {paused ? (
+                <Play size={10} fill="currentColor" />
+              ) : (
+                <Pause size={10} fill="currentColor" />
+              )}
+            </button>
+          </span>
         </div>
-      </aside>
+        <div className="report-float-content" key={section}>
+          {story ? (
+            <>
+              <div className="float-title">{story.title}</div>
+              <p className="float-story-text">{story.text}</p>
+            </>
+          ) : (
+            <ReportSummary />
+          )}
+        </div>
+        <div className="barcode">▎▌▏▎▍▌▏▍▎▍▏▌▎▌▏▍▌▎▏▍▎▌▏▍▎</div>
+        <span className="barcode-caption">THE DETAILS MAKE THE DIFFERENCE</span>
+      </div>
     </>
   );
 }

@@ -253,3 +253,27 @@ test('account page sends signed-out visitors to sign in and back', async ({ page
   await expectNoOverflow(page);
   await capture(page, 'account-signed-out-360');
 });
+
+test('header Log in opens sign-in and Get started opens registration', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto('/');
+
+  const header = page.locator('.site-header');
+  await expect(header.getByRole('link', { name: 'Log in', exact: true })).toHaveAttribute(
+    'href',
+    '/login',
+  );
+  await expect(header.getByRole('link', { name: /Get started/ })).toHaveAttribute(
+    'href',
+    '/register',
+  );
+
+  await header.getByRole('link', { name: /Get started/ }).click();
+  await expect(page).toHaveURL(/\/register$/);
+  await expect(page.getByRole('heading', { name: 'Create your buyer account', level: 1 })).toBeVisible();
+
+  await page.goto('/');
+  await page.locator('.site-header').getByRole('link', { name: 'Log in', exact: true }).click();
+  await expect(page).toHaveURL(/\/login$/);
+  await expect(page.getByRole('heading', { name: 'Sign in to your account', level: 1 })).toBeVisible();
+});

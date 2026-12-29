@@ -570,6 +570,25 @@ h1 span {
 .float-title strong {
   font-weight: 750;
 }
+/* Anansi's story now plays inside this card; the height stays put while sections rotate. */
+.float-head-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.report-float-content {
+  min-height: 186px;
+  animation: anansi-story-in 0.4s ease both;
+}
+.float-story-text {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.75;
+  color: var(--muted-foreground);
+}
+.report-float .anansi-story-toggle {
+  flex: none;
+}
 .float-row {
   display: flex;
   justify-content: space-between;
@@ -4257,46 +4276,6 @@ html:not(.dark) .hero-visual:has(.anansi-peek) .hero-car {
     transform: scaleY(0.08);
   }
 }
-.anansi-story {
-  position: absolute;
-  z-index: 3;
-  top: 10px;
-  left: 64px;
-  width: 178px;
-  padding: 10px 11px 9px;
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  background: var(--card);
-  color: var(--card-foreground);
-  box-shadow: var(--card-shadow);
-}
-.anansi-story::before {
-  content: "";
-  position: absolute;
-  left: 29px;
-  bottom: -5px;
-  width: 9px;
-  height: 9px;
-  background: var(--card);
-  border-right: 1px solid var(--border);
-  border-bottom: 1px solid var(--border);
-  transform: rotate(45deg);
-}
-.anansi-story-top {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  font-size: 9px;
-  font-weight: 750;
-  letter-spacing: 1px;
-  color: var(--muted-foreground);
-}
-.anansi-story-count {
-  margin-left: auto;
-  font-weight: 650;
-  letter-spacing: 0.2px;
-  font-variant-numeric: tabular-nums;
-}
 .anansi-story-toggle {
   display: inline-flex;
   align-items: center;
@@ -4311,10 +4290,6 @@ html:not(.dark) .hero-visual:has(.anansi-peek) .hero-car {
   color: var(--foreground);
   background: var(--accent);
 }
-.anansi-story-copy {
-  margin-top: 5px;
-  animation: anansi-story-in 0.4s ease both;
-}
 @keyframes anansi-story-in {
   from {
     opacity: 0;
@@ -4325,67 +4300,11 @@ html:not(.dark) .hero-visual:has(.anansi-peek) .hero-car {
     transform: translateY(0);
   }
 }
-.anansi-story-copy strong {
-  display: block;
-  font-size: 13px;
-  line-height: 1.25;
-  letter-spacing: -0.15px;
-}
-.anansi-story-copy p {
-  margin: 4px 0 0;
-  font-size: 11.5px;
-  line-height: 1.4;
-  color: var(--muted-foreground);
-}
-.anansi-story-dots {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  margin-top: 7px;
-}
-.anansi-story-dots button {
-  width: 5px;
-  height: 5px;
-  padding: 0;
-  border-radius: 50%;
-  background: var(--border);
-  transition:
-    width 0.2s ease,
-    background 0.2s ease;
-}
-.anansi-story-dots button.is-active {
-  width: 14px;
-  border-radius: 4px;
-  background: var(--primary);
-}
-.anansi-story-dots button:hover {
-  background: var(--muted-foreground);
-}
 @media (min-width: 901px) and (max-width: 1279px) {
   .anansi-peek {
     top: 144px;
     left: -24px;
     width: 184px;
-  }
-  .anansi-story {
-    left: -20px;
-    width: 176px;
-  }
-  .anansi-story::before {
-    left: 79px;
-  }
-}
-@media (min-width: 901px) and (max-width: 1023px) {
-  .hero-grid:has(.anansi-story) {
-    padding-bottom: 150px;
-  }
-  .anansi-story {
-    top: calc(100% + 16px);
-    left: 0;
-    width: 100%;
-  }
-  .anansi-story::before {
-    display: none;
   }
 }
 @media (min-width: 601px) and (max-width: 900px) {
@@ -4394,62 +4313,19 @@ html:not(.dark) .hero-visual:has(.anansi-peek) .hero-car {
     left: -8px;
     width: 208px;
   }
-  .anansi-story {
-    top: 2px;
-    left: 0;
-    width: 220px;
-  }
-  .anansi-story::before {
-    left: 71px;
-  }
 }
 @media (max-width: 600px) {
-  .hero-visual:has(.anansi-story) {
-    height: 520px;
-  }
   .anansi-peek {
     top: 112px;
     left: -12px;
     width: 120px;
   }
-  .anansi-story {
-    top: 396px;
-    left: 0;
-    width: 100%;
-    padding: 11px 13px 10px;
-  }
-  .anansi-story::before {
-    display: none;
-  }
-  .anansi-story-copy strong {
-    font-size: 14px;
-  }
-  .anansi-story-copy p {
-    font-size: 12px;
-  }
-  .anansi-story-dots {
-    margin-top: 8px;
-  }
-  .hero-visual:has(.anansi-story) .visual-caption {
-    top: 377px;
-    bottom: auto;
-    right: 10px;
-  }
 }
 @media (max-width: 380px) {
-  .hero-visual:has(.anansi-story) {
-    height: 500px;
-  }
   .anansi-peek {
     top: 108px;
     left: -10px;
     width: 112px;
-  }
-  .anansi-story {
-    top: 378px;
-  }
-  .hero-visual:has(.anansi-story) .visual-caption {
-    top: 352px;
   }
 }
 

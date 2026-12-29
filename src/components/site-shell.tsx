@@ -44,7 +44,10 @@ function SiteHeader() {
     saveTheme(theme === 'light' ? 'dark' : 'light');
   }
 
-  const accountHref = account ? '/account' : '/login';
+  // Signed-in buyers land on their workspace from either action; guests go to
+  // the page that matches the button: "Log in" signs in, "Get started" registers.
+  const loginHref = account ? '/account' : '/login';
+  const startHref = account ? '/account' : '/register';
   const closeMenu = () => setMenu(false);
 
   return (
@@ -91,10 +94,10 @@ function SiteHeader() {
             >
               {theme === 'light' ? <Moon size={18} /> : <Sun size={18} />}
             </button>
-            <Link className="login" href={accountHref}>
+            <Link className="login" href={loginHref}>
               {account ? 'My account' : 'Log in'}
             </Link>
-            <Link className="button small navy" href={accountHref}>
+            <Link className="button small navy" href={startHref}>
               {account ? 'Workspace' : 'Get started'} <ArrowUpRight size={15} />
             </Link>
             <button
