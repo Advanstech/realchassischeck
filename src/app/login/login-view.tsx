@@ -22,9 +22,7 @@ import {
   type FormEvent,
   type KeyboardEvent,
 } from 'react';
-import { AnansiCompanion } from '@/components/anansi-companion';
-import { AuthJourney } from '@/components/auth-journey';
-import { SiteShell } from '@/components/site-shell';
+import { AuthShell } from '@/components/auth-shell';
 import { friendlyError } from '@/lib/api';
 import {
   loginWithPassword,
@@ -219,8 +217,8 @@ export function LoginView() {
   const codeError = verify.error ?? request.error;
 
   return (
-    <SiteShell>
-      <main className="container auth-layout" id="main">
+    <AuthShell>
+      <main className="auth-main" id="main">
         <section className="auth-intro">
           <span className="eyebrow inverse">YOUR REAL CHASSIS CHECK WORKSPACE</span>
           <p className="auth-display">
@@ -254,7 +252,6 @@ export function LoginView() {
               </span>
             </li>
           </ul>
-          <AnansiCompanion note="Enter a VIN to see the vehicle details and records returned by the checked sources." />
         </section>
         <div className="auth-flow">
           <section className="auth-card" aria-labelledby="auth-title" ref={authCardRef}>
@@ -497,9 +494,8 @@ export function LoginView() {
             Continue as a guest
           </Link>
           </section>
-          <AuthJourney />
         </div>
       </main>
-    </SiteShell>
+    </AuthShell>
   );
 }

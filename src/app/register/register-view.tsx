@@ -5,10 +5,8 @@ import { ArrowRight, BadgeCheck, Eye, EyeOff, LockKeyhole, ShieldCheck } from 'l
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
-import { AnansiCompanion } from '@/components/anansi-companion';
-import { AuthJourney } from '@/components/auth-journey';
+import { AuthShell } from '@/components/auth-shell';
 import { PasswordChecklist } from '@/components/password-checklist';
-import { SiteShell } from '@/components/site-shell';
 import { friendlyError } from '@/lib/api';
 import { registerWithPassword, safeNextPath } from '@/lib/auth';
 import { AUTH_QUERY_KEY } from '@/lib/use-auth';
@@ -53,8 +51,8 @@ export function RegisterView() {
   }
 
   return (
-    <SiteShell>
-      <main className="container auth-layout" id="main">
+    <AuthShell>
+      <main className="auth-main" id="main">
         <section className="auth-intro">
           <span className="eyebrow inverse">YOUR REAL CHASSIS CHECK WORKSPACE</span>
           <p className="auth-display">
@@ -89,7 +87,6 @@ export function RegisterView() {
               </span>
             </li>
           </ul>
-          <AnansiCompanion note="Enter a VIN to see the vehicle details and records returned by the checked sources." />
         </section>
         <div className="auth-flow">
           <section className="auth-card" aria-labelledby="register-title">
@@ -230,9 +227,8 @@ export function RegisterView() {
             Continue as a guest
           </Link>
           </section>
-          <AuthJourney />
         </div>
       </main>
-    </SiteShell>
+    </AuthShell>
   );
 }

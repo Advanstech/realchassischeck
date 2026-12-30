@@ -9701,3 +9701,190 @@ textarea.field-input {
   .orbit-ring { animation: none; }
   .admin-scroll-progress { display: none; }
 }
+
+/* ---------------------------------------------------------------------------
+ * Standalone auth pages (/login, /register): logo-led shell with no site nav,
+ * a brand panel beside the form on desktop and the form first on small screens.
+ * Scoped under .auth-page so the legacy .auth-intro/.auth-card rules that other
+ * pages rely on are overridden only here.
+ * ------------------------------------------------------------------------- */
+.auth-page {
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  background: var(--background);
+}
+.auth-topbar {
+  width: min(1240px, 100% - 48px);
+  margin: 0 auto;
+  padding: 22px 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+.auth-brand-link {
+  display: inline-flex;
+  align-items: center;
+}
+.auth-topbar-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 14px;
+}
+.auth-guest-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--muted-foreground);
+}
+.auth-guest-link:hover {
+  color: var(--foreground);
+}
+.auth-main {
+  width: min(1240px, 100% - 48px);
+  margin: 0 auto;
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+  gap: clamp(24px, 4vw, 56px);
+  align-items: center;
+  padding-bottom: 40px;
+}
+.auth-page .auth-intro {
+  position: relative;
+  border-radius: 24px;
+  padding: clamp(28px, 3.5vw, 48px);
+  box-shadow: 0 24px 60px oklch(0.25 0.065 253 / 0.18);
+}
+.auth-page .auth-intro::after {
+  content: none;
+}
+.auth-page .auth-intro::before {
+  content: '';
+  position: absolute;
+  top: -120px;
+  right: -120px;
+  width: 320px;
+  height: 320px;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    color-mix(in oklab, var(--brand-surface-foreground) 16%, transparent),
+    transparent 70%
+  );
+  pointer-events: none;
+}
+.auth-page .auth-intro > * {
+  position: relative;
+  z-index: 1;
+}
+.auth-page .auth-display {
+  font-size: clamp(30px, 3vw, 42px);
+  font-weight: 700;
+  line-height: 1.12;
+  letter-spacing: -1.4px;
+  margin: 22px 0 16px;
+}
+.auth-page .auth-card {
+  border-radius: 20px;
+  border: 1px solid var(--border);
+  background: var(--card);
+  box-shadow: 0 18px 50px oklch(0.25 0.065 253 / 0.1);
+  padding: clamp(24px, 3vw, 38px);
+}
+.auth-page .auth-card h1 {
+  font-size: clamp(24px, 2.2vw, 30px);
+  letter-spacing: -0.8px;
+}
+.auth-page .field-input {
+  min-height: 48px;
+  border-radius: 10px;
+}
+.auth-page .auth-submit {
+  width: 100%;
+  min-height: 50px;
+  justify-content: center;
+  border-radius: 12px;
+}
+.auth-page .auth-panel {
+  animation: auth-panel-in 0.35s ease both;
+}
+@keyframes auth-panel-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.auth-footer {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 18px;
+  padding: 18px 24px 26px;
+  font-size: 12px;
+  color: var(--muted-foreground);
+}
+.auth-footer a {
+  font-weight: 600;
+}
+@media (max-width: 960px) {
+  .auth-main {
+    grid-template-columns: minmax(0, 1fr);
+    max-width: 560px;
+    align-items: start;
+    gap: 24px;
+  }
+  .auth-main .auth-flow {
+    order: 1;
+  }
+  .auth-main .auth-intro {
+    order: 2;
+  }
+  .auth-page .auth-intro {
+    padding: 26px;
+  }
+  .auth-page .auth-intro ul {
+    display: none;
+  }
+  .auth-page .auth-display {
+    font-size: 26px;
+    letter-spacing: -0.8px;
+    margin: 14px 0 10px;
+  }
+}
+@media (max-width: 600px) {
+  .auth-topbar {
+    width: calc(100% - 32px);
+    padding: 16px 0;
+  }
+  .auth-topbar .brand-logo {
+    width: 128px;
+    height: auto;
+  }
+  .auth-topbar-actions {
+    gap: 10px;
+  }
+  .auth-main {
+    width: calc(100% - 32px);
+  }
+  .auth-guest-link {
+    font-size: 12px;
+  }
+  .auth-page .auth-card {
+    padding: 22px 18px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .auth-page .auth-panel {
+    animation: none;
+  }
+}

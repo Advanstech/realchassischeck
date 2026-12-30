@@ -66,37 +66,32 @@ for (const [path, name] of [
   ['/login', 'login'],
   ['/register', 'register'],
 ] as const) {
-  test(`${name} desktop assurance panel sticks while the journey scrolls`, async ({ page }) => {
+  test(`${name} uses the standalone logo shell with the brand panel beside the form`, async ({
+    page,
+  }) => {
     await page.setViewportSize({ width: 1280, height: 900 });
     await page.goto(path);
 
-    const intro = page.locator('.auth-intro');
-    const journey = page.locator('.auth-journey');
-    await expect(intro).toHaveCSS('position', 'sticky');
-    await expect(journey.getByRole('heading', { name: 'Your checks stay in one place.' })).toBeVisible();
-    await expect(journey.locator('li')).toHaveCount(3);
+    await expect(page.locator('.site-header')).toHaveCount(0);
+    await expect(page.locator('.auth-topbar .brand-logo')).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Back to website' })).toHaveAttribute('href', '/');
+    await expect(page.locator('.auth-journey')).toHaveCount(0);
 
-    const initialJourneyTop = await journey.evaluate(
-      (element) => element.getBoundingClientRect().top,
-    );
-    await page.evaluate(() => window.scrollTo({ top: 360, behavior: 'instant' }));
-
-    const pinnedIntroTop = await intro.evaluate((element) => element.getBoundingClientRect().top);
-    const scrolledJourneyTop = await journey.evaluate(
-      (element) => element.getBoundingClientRect().top,
-    );
-    expect(Math.abs(pinnedIntroTop - 112)).toBeLessThanOrEqual(1);
-    expect(scrolledJourneyTop).toBeLessThan(initialJourneyTop - 100);
-    await capture(page, `${name}-stick-desktop`, false, false);
+    const intro = await page.locator('.auth-intro').boundingBox();
+    const card = await page.locator('.auth-card').boundingBox();
+    if (!intro || !card) throw new Error('Auth layout is not visible');
+    expect(card.x).toBeGreaterThan(intro.x + intro.width - 1);
+    await expectNoOverflow(page);
+    await capture(page, `${name}-standalone-desktop`, false, false);
   });
 
-  test(`${name} mobile keeps the form first and the assurance panel static`, async ({ page }) => {
+  test(`${name} mobile keeps the form first under the logo bar`, async ({ page }) => {
     await page.setViewportSize({ width: 360, height: 800 });
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.goto(path);
 
-    await expect(page.locator('.auth-intro')).toHaveCSS('position', 'relative');
-    await expect(page.locator('.auth-journey li')).toHaveCount(3);
+    await expect(page.locator('.site-header')).toHaveCount(0);
+    await expect(page.locator('.auth-topbar .brand-logo')).toBeVisible();
     const cardTop = await page
       .locator('.auth-card')
       .evaluate((element) => element.getBoundingClientRect().top);
@@ -104,22 +99,30 @@ for (const [path, name] of [
       .locator('.auth-intro')
       .evaluate((element) => element.getBoundingClientRect().top);
     expect(cardTop).toBeLessThan(introTop);
-    await capture(page, `${name}-journey-360`);
+    const logoBox = await page.locator('.auth-topbar .brand-logo').boundingBox();
+    const guestBox = await page.getByRole('link', { name: 'Back to website' }).boundingBox();
+    if (!logoBox || !guestBox) throw new Error('Auth top bar is not visible');
+    expect(guestBox.x).toBeGreaterThanOrEqual(logoBox.x + logoBox.width);
+    await expectNoOverflow(page);
+    await capture(page, `${name}-standalone-360`);
   });
 }
 
-test('auth scroll effects respect reduced motion', async ({ page }) => {
+test('auth panels and the theme toggle work without the site header', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/login');
 
-  await expect(page.locator('.auth-journey li').first()).toHaveCSS('animation-name', 'none');
-  await expect(page.locator('.auth-journey li').first()).toHaveCSS('transform', 'none');
-  await expect(page.locator('.auth-intro .anansi-companion')).toHaveCSS('animation-name', 'none');
+  await expect(page.locator('.auth-panel')).toHaveCSS('animation-name', 'none');
   const progressContent = await page
     .locator('.auth-intro')
     .evaluate((element) => getComputedStyle(element, '::after').content);
   expect(progressContent).toBe('none');
+
+  await page.getByRole('button', { name: 'Switch to night theme' }).click();
+  await expect(page.locator('html')).toHaveClass(/dark/);
+  await page.getByRole('button', { name: 'Switch to day theme' }).click();
+  await expect(page.locator('html')).not.toHaveClass(/dark/);
 });
 
 test('register password checks in real time and reveals on click', async ({ page }) => {
@@ -205,7 +208,7 @@ test('code sign-in: wrong code, then email code, profile save and sign out', asy
   await expect(page.getByRole('link', { name: 'Log in' }).first()).toBeVisible();
 });
 
-test('SMS code sign-in fits 360 px and the mobile menu opens on the login page', async ({ page }) => {
+test('SMS code sign-in fits 360 px inside the standalone login shell', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 800 });
   await page.emulateMedia({ reducedMotion: 'reduce' });
   const auth = await mockAuth(page);
@@ -218,9 +221,9 @@ test('SMS code sign-in fits 360 px and the mobile menu opens on the login page',
   expect(cardTop).toBeLessThan(introTop);
   await capture(page, 'login-360');
 
-  await page.getByRole('button', { name: 'Open navigation' }).click();
-  await expect(page.getByRole('link', { name: 'For businesses' })).toBeVisible();
-  await page.getByRole('button', { name: 'Close navigation' }).click();
+  await expect(page.locator('.site-header')).toHaveCount(0);
+  await expect(page.locator('.auth-topbar .brand-logo')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Open navigation' })).toHaveCount(0);
 
   await page.getByRole('button', { name: 'Sign in with a 6-digit code instead' }).click();
   await page.getByLabel('Email address or phone number').fill('020 000 0000');
