@@ -1,8 +1,10 @@
 'use client';
 
+import { useQuery } from '@tanstack/react-query';
 import {
   Activity,
   BadgeCheck,
+  BellRing,
   ChartNoAxesCombined,
   ClipboardList,
   CreditCard,
@@ -22,7 +24,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { BrandLogo } from '@/components/site-shell';
-import { adminNavFor } from '@/lib/admin';
+import { ADMIN_QUERY_KEYS, adminNavFor, listAdminAlerts } from '@/lib/admin';
 import { STAFF_ROLE_LABELS, type StaffUser } from '@/lib/staff';
 import { useStaff } from '@/lib/use-staff';
 
@@ -30,6 +32,7 @@ const AdminStaffContext = createContext<StaffUser | null>(null);
 
 const NAV_ICONS: Readonly<Record<string, LucideIcon>> = {
   '/admin': LayoutDashboard,
+  '/admin/alerts': BellRing,
   '/admin/orders': ClipboardList,
   '/admin/kyc': BadgeCheck,
   '/admin/transactions': CreditCard,
@@ -57,6 +60,14 @@ export function AdminShell({ children, initialStaff }: { readonly children: Reac
   const reduceMotion = useReducedMotion();
   const { scrollYProgress } = useScroll();
   const progress = useSpring(scrollYProgress, { stiffness: 180, damping: 28, mass: 0.25 });
+  const canReadAlerts = Boolean(staff?.permissions.includes('admin.read'));
+  const alerts = useQuery({
+    queryKey: ADMIN_QUERY_KEYS.alerts('open'),
+    queryFn: ({ signal }) => listAdminAlerts('open', 50, signal),
+    enabled: canReadAlerts,
+    refetchInterval: 60_000,
+  });
+  const openAlerts = alerts.data?.counts.open ?? 0;
 
   useEffect(() => {
     if (!isPending && !staff) {
@@ -129,9 +140,12 @@ export function AdminShell({ children, initialStaff }: { readonly children: Reac
               {nav.map((item) => {
                 const active = pathname === item.href || (item.href !== '/admin' && Boolean(pathname?.startsWith(`${item.href}/`)));
                 const Icon = NAV_ICONS[item.href] ?? LayoutDashboard;
+                const badge = item.href === '/admin/alerts' && openAlerts > 0 ? openAlerts : null;
                 return (
-                  <Link key={item.href} href={item.href} className={active ? 'active' : undefined} aria-current={active ? 'page' : undefined} onClick={() => setNavOpen(false)}>
-                    <Icon size={17} strokeWidth={1.8} aria-hidden="true" /><span>{item.label}</span>{active ? <m.span layoutId="admin-active-nav" className="admin-active-mark" aria-hidden="true" /> : null}
+                  <Link key={item.href} href={item.href} className={active ? 'active' : undefined} aria-current={active ? 'page' : undefined} aria-label={badge ? `${item.label}, ${badge} open` : undefined} onClick={() => setNavOpen(false)}>
+                    <Icon size={17} strokeWidth={1.8} aria-hidden="true" /><span>{item.label}</span>
+                    {badge ? <span className="admin-nav-badge" aria-hidden="true">{badge > 99 ? '99+' : badge}</span> : null}
+                    {active ? <m.span layoutId="admin-active-nav" className="admin-active-mark" aria-hidden="true" /> : null}
                   </Link>
                 );
               })}

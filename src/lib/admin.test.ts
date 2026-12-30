@@ -6,6 +6,8 @@ import {
   adminCsv,
   adminNavFor,
   adminOrderStateTone,
+  alertSeverityTone,
+  alertStatusTone,
   kycStatusTone,
   paymentStatusTone,
   providerStateTone,
@@ -21,6 +23,8 @@ const ALL_PERMISSIONS: StaffPermission[] = [
   'staff.manage',
   'kyc.read',
   'kyc.review',
+  'accounts.remove',
+  'alerts.manage',
 ];
 
 function staffWith(role: StaffRole, permissions: StaffPermission[]): StaffUser {
@@ -45,6 +49,7 @@ describe('console navigation by permission', () => {
     expect(nav).toEqual(ADMIN_NAV);
     expect(nav.map((item) => item.label)).toEqual([
       'Overview',
+      'Alerts',
       'Orders',
       'KYC review',
       'Transactions',
@@ -66,6 +71,7 @@ describe('console navigation by permission', () => {
     const support = adminNavFor(staffWith('SUPPORT', ['admin.read', 'orders.read', 'kyc.read']));
     expect(support.map((item) => item.label)).toEqual([
       'Overview',
+      'Alerts',
       'Orders',
       'KYC review',
       'Transactions',
@@ -116,6 +122,15 @@ describe('console status tones', () => {
     expect(providerStateTone('degraded')).toBe('warn');
     expect(providerStateTone('off')).toBe('neutral');
   });
+
+  it('maps alert severities and statuses to tones', () => {
+    expect(alertSeverityTone('CRITICAL')).toBe('bad');
+    expect(alertSeverityTone('WARNING')).toBe('warn');
+    expect(alertSeverityTone('INFO')).toBe('neutral');
+    expect(alertStatusTone('OPEN')).toBe('bad');
+    expect(alertStatusTone('ACKNOWLEDGED')).toBe('warn');
+    expect(alertStatusTone('RESOLVED')).toBe('ok');
+  });
 });
 
 describe('console CSV exports', () => {
@@ -151,6 +166,12 @@ describe('console query keys', () => {
       { q: '', status: 'all', limit: 50 },
     ]);
     expect(ADMIN_QUERY_KEYS.activity()).toEqual(['admin', 'activity', 50]);
+    expect(ADMIN_QUERY_KEYS.alerts()).toEqual(['admin', 'alerts', { filter: 'open', limit: 50 }]);
+    expect(ADMIN_QUERY_KEYS.alerts('resolved', 20)).toEqual([
+      'admin',
+      'alerts',
+      { filter: 'resolved', limit: 20 },
+    ]);
     expect(ADMIN_QUERY_KEYS.providers()).toEqual(['admin', 'providers']);
     expect(ADMIN_QUERY_KEYS.switches()).toEqual(['admin', 'switches']);
     expect(ADMIN_QUERY_KEYS.analytics(30)).toEqual(['admin', 'analytics', 30]);

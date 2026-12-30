@@ -348,6 +348,23 @@ export interface paths {
         patch: operations["AdminKycController_review"];
         trace?: never;
     };
+    "/api/v1/admin/accounts/{id}/remove": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Remove a buyer account (soft delete; orders stay intact, contacts are freed) */
+        post: operations["AdminAccountsController_remove"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/staff/auth/login": {
         parameters: {
             query?: never;
@@ -616,6 +633,57 @@ export interface paths {
         get: operations["AdminController_switches"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/alerts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Operational alerts with counts and the monitoring snapshot */
+        get: operations["AdminAlertsController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/alerts/{id}/acknowledge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Acknowledge an open alert (recorded in the audit log) */
+        post: operations["AdminAlertsController_acknowledge"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/alerts/{id}/resolve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Resolve an alert (recorded in the audit log) */
+        post: operations["AdminAlertsController_resolve"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1113,6 +1181,15 @@ export interface components {
             /** Format: date-time */
             createdAt: string;
         };
+        BuyerRemovalDto: {
+            reason: string;
+        };
+        RemovedBuyerDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            removedAt: string;
+        };
         StaffLoginDto: {
             /** Format: email */
             email: string;
@@ -1130,7 +1207,7 @@ export interface components {
                 role: "SUPER_ADMIN" | "OPERATIONS" | "FINANCE" | "SUPPORT";
                 /** @enum {string} */
                 status: "ACTIVE" | "SUSPENDED";
-                permissions: ("admin.read" | "orders.read" | "orders.write" | "refunds.write" | "settings.write" | "staff.manage" | "kyc.read" | "kyc.review")[];
+                permissions: ("admin.read" | "orders.read" | "orders.write" | "refunds.write" | "settings.write" | "staff.manage" | "kyc.read" | "kyc.review" | "accounts.remove" | "alerts.manage")[];
             };
             /** Format: date-time */
             accessExpiresAt: string;
@@ -1147,7 +1224,7 @@ export interface components {
             role: "SUPER_ADMIN" | "OPERATIONS" | "FINANCE" | "SUPPORT";
             /** @enum {string} */
             status: "ACTIVE" | "SUSPENDED";
-            permissions: ("admin.read" | "orders.read" | "orders.write" | "refunds.write" | "settings.write" | "staff.manage" | "kyc.read" | "kyc.review")[];
+            permissions: ("admin.read" | "orders.read" | "orders.write" | "refunds.write" | "settings.write" | "staff.manage" | "kyc.read" | "kyc.review" | "accounts.remove" | "alerts.manage")[];
         };
         CreateStaffDto: {
             /** Format: email */
@@ -1346,6 +1423,97 @@ export interface components {
                 enabled: boolean;
                 description: string | null;
             }[];
+        };
+        AdminAlertListDto: {
+            alerts: {
+                /** Format: uuid */
+                id: string;
+                /** @enum {string} */
+                type: "FULFILMENT_FAILED" | "AMOUNT_MISMATCH" | "WEBHOOK_FAILED" | "UNRESOLVED_ORDER" | "REPEATED_PAYMENT_FAILURES" | "QUEUE_FAILED" | "QUEUE_BACKLOG" | "DELIVERY_RATE" | "PROVIDER_FAILURE";
+                /** @enum {string} */
+                severity: "CRITICAL" | "WARNING" | "INFO";
+                title: string;
+                detail: string;
+                orderPublicRef: string | null;
+                /** @enum {string} */
+                status: "OPEN" | "ACKNOWLEDGED" | "RESOLVED";
+                occurrences: number;
+                /** Format: date-time */
+                firstSeenAt: string;
+                /** Format: date-time */
+                lastSeenAt: string;
+                /** Format: date-time */
+                lastNotifiedAt: string | null;
+                acknowledgedBy: string | null;
+                /** Format: date-time */
+                acknowledgedAt: string | null;
+                resolvedBy: string | null;
+                /** Format: date-time */
+                resolvedAt: string | null;
+            }[];
+            counts: {
+                open: number;
+                acknowledged: number;
+            };
+            monitoring: {
+                /** Format: date-time */
+                generatedAt: string;
+                queues: {
+                    name: string;
+                    waiting: number;
+                    active: number;
+                    delayed: number;
+                    failed: number;
+                    oldestWaitingSeconds: number | null;
+                }[] | null;
+                failedJobs: {
+                    queue: string;
+                    id: string | null;
+                    name: string;
+                    failedReason: string;
+                    /** Format: date-time */
+                    failedAt: string | null;
+                }[];
+                webhookFailures: {
+                    gateway: string;
+                    failures: number;
+                    /** Format: date-time */
+                    lastFailureAt: string;
+                }[];
+                providers: {
+                    provider: string;
+                    /** Format: date-time */
+                    lastSuccessAt: string | null;
+                    callsLastHour: number;
+                    failuresLastHour: number;
+                }[];
+            };
+        };
+        AdminAlertDto: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            type: "FULFILMENT_FAILED" | "AMOUNT_MISMATCH" | "WEBHOOK_FAILED" | "UNRESOLVED_ORDER" | "REPEATED_PAYMENT_FAILURES" | "QUEUE_FAILED" | "QUEUE_BACKLOG" | "DELIVERY_RATE" | "PROVIDER_FAILURE";
+            /** @enum {string} */
+            severity: "CRITICAL" | "WARNING" | "INFO";
+            title: string;
+            detail: string;
+            orderPublicRef: string | null;
+            /** @enum {string} */
+            status: "OPEN" | "ACKNOWLEDGED" | "RESOLVED";
+            occurrences: number;
+            /** Format: date-time */
+            firstSeenAt: string;
+            /** Format: date-time */
+            lastSeenAt: string;
+            /** Format: date-time */
+            lastNotifiedAt: string | null;
+            acknowledgedBy: string | null;
+            /** Format: date-time */
+            acknowledgedAt: string | null;
+            resolvedBy: string | null;
+            /** Format: date-time */
+            resolvedAt: string | null;
         };
         CreateOrderDto: {
             lookupPublicId: string;
@@ -2502,6 +2670,52 @@ export interface operations {
             };
         };
     };
+    AdminAccountsController_remove: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BuyerRemovalDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RemovedBuyerDto"];
+                };
+            };
+            /** @description UNAUTHENTICATED: no staff session cookie. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN: the staff role cannot remove buyer accounts. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description NOT_FOUND. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     StaffAuthController_login: {
         parameters: {
             query?: never;
@@ -3071,6 +3285,126 @@ export interface operations {
             };
             /** @description FORBIDDEN: the staff role cannot read the console. */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AdminAlertsController_list: {
+        parameters: {
+            query?: {
+                status?: "open" | "resolved" | "all";
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminAlertListDto"];
+                };
+            };
+            /** @description UNAUTHENTICATED: no staff session cookie. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN: the staff role cannot read alerts. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AdminAlertsController_acknowledge: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminAlertDto"];
+                };
+            };
+            /** @description UNAUTHENTICATED: no staff session cookie. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN: the staff role cannot read alerts. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description NOT_FOUND. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AdminAlertsController_resolve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminAlertDto"];
+                };
+            };
+            /** @description UNAUTHENTICATED: no staff session cookie. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FORBIDDEN: the staff role cannot read alerts. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description NOT_FOUND. */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

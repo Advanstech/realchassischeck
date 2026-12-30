@@ -1,7 +1,7 @@
 'use client';
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Check, X } from 'lucide-react';
+import { Check, UserMinus, X } from 'lucide-react';
 import { useState } from 'react';
 import { useAdminStaff } from '@/components/admin/admin-shell';
 import { AdminError, AdminLoading, AdminPageHead, NoAccess } from '@/components/admin/states';
@@ -12,8 +12,10 @@ import {
   KYC_STATUS_LABELS,
   kycStatusTone,
   listKycApplicants,
+  removeBuyerAccount,
   reviewKycApplicant,
   type AdminKycApplicant,
+  type BuyerRemovalInput,
   type KycReviewInput,
   type KycStatus,
 } from '@/lib/admin';
@@ -44,21 +46,36 @@ function regionLabel(region: string | null): string | null {
 function KycApplicantCard({
   applicant,
   canReview,
+  canRemove,
   onReviewed,
+  onRemoved,
 }: {
   readonly applicant: AdminKycApplicant;
   readonly canReview: boolean;
+  readonly canRemove: boolean;
   readonly onReviewed: (applicant: AdminKycApplicant, review: KycReviewInput) => void;
+  readonly onRemoved: (applicant: AdminKycApplicant) => void;
 }) {
   const queryClient = useQueryClient();
   const [level, setLevel] = useState<ReviewLevel>(3);
   const [note, setNote] = useState('');
   const [noteError, setNoteError] = useState<string | null>(null);
+  const [removeOpen, setRemoveOpen] = useState(false);
+  const [removeReason, setRemoveReason] = useState('');
+  const [removeError, setRemoveError] = useState<string | null>(null);
 
   const review = useMutation({
     mutationFn: (input: KycReviewInput) => reviewKycApplicant(applicant.id, input),
     onSuccess: (_updated, input) => {
       onReviewed(applicant, input);
+      void queryClient.invalidateQueries({ queryKey: ADMIN_QUERY_KEYS.kyc() });
+    },
+  });
+
+  const removal = useMutation({
+    mutationFn: (input: BuyerRemovalInput) => removeBuyerAccount(applicant.id, input),
+    onSuccess: () => {
+      onRemoved(applicant);
       void queryClient.invalidateQueries({ queryKey: ADMIN_QUERY_KEYS.kyc() });
     },
   });
@@ -78,6 +95,16 @@ function KycApplicantCard({
     }
     setNoteError(null);
     review.mutate({ decision: 'REJECT', note: reason });
+  }
+
+  function confirmRemove() {
+    const reason = removeReason.trim();
+    if (reason.length < 3) {
+      setRemoveError('Add a short reason before removing this account.');
+      return;
+    }
+    setRemoveError(null);
+    removal.mutate({ reason });
   }
 
   return (
@@ -240,6 +267,75 @@ function KycApplicantCard({
       ) : pending && !canReview ? (
         <p className="admin-cell-sub">Your role can read KYC applications but not review them.</p>
       ) : null}
+
+      {canRemove ? (
+        <div className="review-form">
+          {removeOpen ? (
+            <>
+              <div className="field-group">
+                <label htmlFor={`kyc-remove-${applicant.id}`}>Reason for removal</label>
+                <textarea
+                  id={`kyc-remove-${applicant.id}`}
+                  className="field-input"
+                  rows={2}
+                  maxLength={300}
+                  placeholder="Kept in the audit trail. Removing the account signs the buyer out and frees their phone and email; orders stay intact."
+                  value={removeReason}
+                  onChange={(event) => {
+                    setRemoveReason(event.target.value);
+                    setRemoveError(null);
+                    removal.reset();
+                  }}
+                  disabled={removal.isPending}
+                />
+              </div>
+              {removeError ? (
+                <p role="alert" className="form-error">
+                  {removeError}
+                </p>
+              ) : null}
+              {removal.error ? (
+                <p role="alert" className="form-error">
+                  {friendlyError(removal.error, 'We couldn’t remove that account.')}
+                </p>
+              ) : null}
+              <div className="review-actions">
+                <button
+                  type="button"
+                  className="button small red"
+                  onClick={confirmRemove}
+                  disabled={removal.isPending}
+                >
+                  <UserMinus size={14} /> {removal.isPending ? 'Removing…' : 'Remove account'}
+                </button>
+                <button
+                  type="button"
+                  className="button small secondary-button"
+                  onClick={() => {
+                    setRemoveOpen(false);
+                    setRemoveReason('');
+                    setRemoveError(null);
+                    removal.reset();
+                  }}
+                  disabled={removal.isPending}
+                >
+                  Cancel
+                </button>
+              </div>
+            </>
+          ) : (
+            <div className="review-actions">
+              <button
+                type="button"
+                className="button small secondary-button"
+                onClick={() => setRemoveOpen(true)}
+              >
+                <UserMinus size={14} /> Remove buyer account
+              </button>
+            </div>
+          )}
+        </div>
+      ) : null}
     </article>
   );
 }
@@ -256,6 +352,7 @@ export function AdminKycView() {
 
   const canRead = staffCan(staff, 'kyc.read');
   const canReview = staffCan(staff, 'kyc.review');
+  const canRemove = staffCan(staff, 'accounts.remove');
 
   const kyc = useQuery({
     queryKey: ADMIN_QUERY_KEYS.kyc(),
@@ -277,6 +374,12 @@ export function AdminKycView() {
       review.decision === 'APPROVE'
         ? `${name} was approved at KYC level ${review.level ?? 3}.`
         : `${name} was rejected and can resubmit with the note shown.`,
+    );
+  }
+
+  function onRemoved(applicant: AdminKycApplicant) {
+    setFeedback(
+      `${applicantName(applicant)} was removed. Their phone and email are free to use on another account.`,
     );
   }
 
@@ -343,7 +446,9 @@ export function AdminKycView() {
               key={applicant.id}
               applicant={applicant}
               canReview={canReview}
+              canRemove={canRemove}
               onReviewed={onReviewed}
+              onRemoved={onRemoved}
             />
           ))}
         </div>

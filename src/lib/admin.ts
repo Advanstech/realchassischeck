@@ -20,6 +20,12 @@ export type AdminActivityList = components['schemas']['AdminActivityListDto'];
 export type AdminActivityEntry = AdminActivityList['activity'][number];
 export type AdminProviderList = components['schemas']['AdminProviderListDto'];
 export type AdminProvider = AdminProviderList['providers'][number];
+export type AdminAlertList = components['schemas']['AdminAlertListDto'];
+export type AdminAlert = AdminAlertList['alerts'][number];
+export type AdminMonitoring = AdminAlertList['monitoring'];
+export type AlertFilter = 'open' | 'resolved' | 'all';
+export type AlertSeverity = AdminAlert['severity'];
+export type AlertStatus = AdminAlert['status'];
 export type AdminSwitchList = components['schemas']['AdminSwitchListDto'];
 export type AdminSwitch = AdminSwitchList['switches'][number];
 export type AdminAnalytics = components['schemas']['AdminAnalyticsDto'];
@@ -29,6 +35,8 @@ export type AdminSwitchUpdate = components['schemas']['AdminSwitchUpdateDto'];
 export type AdminKycList = components['schemas']['AdminKycListDto'];
 export type AdminKycApplicant = AdminKycList['applicants'][number];
 export type KycReviewInput = components['schemas']['KycReviewDto'];
+export type BuyerRemovalInput = components['schemas']['BuyerRemovalDto'];
+export type RemovedBuyer = components['schemas']['RemovedBuyerDto'];
 export type KycStatus = AdminKycApplicant['kycStatus'];
 export type CreateStaffInput = components['schemas']['CreateStaffDto'];
 export type UpdateStaffInput = components['schemas']['UpdateStaffDto'];
@@ -89,6 +97,7 @@ export interface AdminNavItem {
 
 export const ADMIN_NAV: readonly AdminNavItem[] = [
   { href: '/admin', label: 'Overview', permission: 'admin.read' },
+  { href: '/admin/alerts', label: 'Alerts', permission: 'admin.read' },
   { href: '/admin/orders', label: 'Orders', permission: 'orders.read' },
   { href: '/admin/kyc', label: 'KYC review', permission: 'kyc.read' },
   { href: '/admin/transactions', label: 'Transactions', permission: 'orders.read' },
@@ -134,6 +143,18 @@ export function providerStateTone(state: AdminProvider['state']): Tone {
   return 'neutral';
 }
 
+export function alertSeverityTone(severity: AlertSeverity): Tone {
+  if (severity === 'CRITICAL') return 'bad';
+  if (severity === 'WARNING') return 'warn';
+  return 'neutral';
+}
+
+export function alertStatusTone(status: AlertStatus): Tone {
+  if (status === 'RESOLVED') return 'ok';
+  if (status === 'ACKNOWLEDGED') return 'warn';
+  return 'bad';
+}
+
 /** Query keys for the console; structured so filters and limits never collide. */
 export const ADMIN_QUERY_KEYS = {
   orders: (filters: { readonly q?: string; readonly state?: AdminOrderState; readonly limit?: number } = {}) =>
@@ -142,6 +163,7 @@ export const ADMIN_QUERY_KEYS = {
   transactions: (filters: { readonly q?: string; readonly status?: PaymentStatus; readonly limit?: number } = {}) =>
     ['admin', 'transactions', { q: filters.q ?? '', status: filters.status ?? 'all', limit: filters.limit ?? 50 }] as const,
   activity: (limit?: number) => ['admin', 'activity', limit ?? 50] as const,
+  alerts: (filter: AlertFilter = 'open', limit = 50) => ['admin', 'alerts', { filter, limit }] as const,
   providers: () => ['admin', 'providers'] as const,
   switches: () => ['admin', 'switches'] as const,
   analytics: (days = 14) => ['admin', 'analytics', days] as const,
@@ -212,6 +234,44 @@ export function listAdminActivity(limit?: number, signal?: AbortSignal): Promise
       params: { query: limit === undefined ? {} : { limit } },
       headers: correlation(),
       signal,
+    });
+    if (error !== undefined || !data) throw requestError(response, error);
+    return data;
+  });
+}
+
+export function listAdminAlerts(
+  filter: AlertFilter = 'open',
+  limit = 50,
+  signal?: AbortSignal,
+): Promise<AdminAlertList> {
+  return withStaffRefresh(async () => {
+    const { data, error, response } = await client.GET('/api/v1/admin/alerts', {
+      params: { query: { status: filter, limit } },
+      headers: correlation(),
+      signal,
+    });
+    if (error !== undefined || !data) throw requestError(response, error);
+    return data;
+  });
+}
+
+export function acknowledgeAdminAlert(id: string): Promise<AdminAlert> {
+  return withStaffRefresh(async () => {
+    const { data, error, response } = await client.POST('/api/v1/admin/alerts/{id}/acknowledge', {
+      params: { path: { id } },
+      headers: correlation(),
+    });
+    if (error !== undefined || !data) throw requestError(response, error);
+    return data;
+  });
+}
+
+export function resolveAdminAlert(id: string): Promise<AdminAlert> {
+  return withStaffRefresh(async () => {
+    const { data, error, response } = await client.POST('/api/v1/admin/alerts/{id}/resolve', {
+      params: { path: { id } },
+      headers: correlation(),
     });
     if (error !== undefined || !data) throw requestError(response, error);
     return data;
@@ -326,6 +386,21 @@ export function reviewKycApplicant(
     const { data, error, response } = await client.PATCH('/api/v1/admin/kyc/{id}', {
       params: { path: { id } },
       body: review,
+      headers: correlation(),
+    });
+    if (error !== undefined || !data) throw requestError(response, error);
+    return data;
+  });
+}
+
+export function removeBuyerAccount(
+  id: string,
+  removal: BuyerRemovalInput,
+): Promise<RemovedBuyer> {
+  return withStaffRefresh(async () => {
+    const { data, error, response } = await client.POST('/api/v1/admin/accounts/{id}/remove', {
+      params: { path: { id } },
+      body: removal,
       headers: correlation(),
     });
     if (error !== undefined || !data) throw requestError(response, error);

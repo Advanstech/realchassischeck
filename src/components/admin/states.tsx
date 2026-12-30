@@ -13,6 +13,8 @@ const PERMISSION_LABELS: Readonly<Record<StaffPermission, string>> = {
   'staff.manage': 'staff management',
   'kyc.read': 'KYC read',
   'kyc.review': 'KYC review',
+  'accounts.remove': 'account removal',
+  'alerts.manage': 'alert handling',
 };
 
 /** Shown when the signed-in role lacks the permission a screen needs. */

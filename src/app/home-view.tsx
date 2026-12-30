@@ -170,11 +170,13 @@ export function HomeView() {
             <div className="hero-visual">
               <div className="visual-orbit" />
               {SHOW_ANANSI_HERO ? <AnansiHero /> : null}
-              {/* eslint-disable-next-line @next/next/no-img-element -- brand illustration positioned by the hero CSS */}
+              {/* eslint-disable-next-line @next/next/no-img-element -- light-theme SUV cutout positioned by the hero CSS */}
               <img
                 className="hero-car hero-car-vector"
-                src="/vehicle-illustration.svg"
-                alt="Silver SUV illustration"
+                src="/vehicle-light-cutout.png"
+                alt="Silver SUV"
+                width={699}
+                height={365}
                 fetchPriority="high"
               />
               {/* eslint-disable-next-line @next/next/no-img-element -- night theme studio car, hidden in day theme */}
@@ -268,21 +270,28 @@ export function HomeView() {
               <h2>A little check. A big difference.</h2>
               <p>Get to know a vehicle in three simple steps.</p>
             </div>
-            <div className="steps">
+            <ol className="steps">
               {steps.map(({ icon: Icon, title, text }, index) => (
-                <div className="step" key={title}>
-                  <div className="step-symbol">
-                    <Icon size={28} />
-                    <span>{index + 1}</span>
+                <li className="step" key={title}>
+                  <div className="step-top">
+                    <div className="step-symbol">
+                      <Icon size={25} strokeWidth={1.8} />
+                    </div>
+                    <span className="step-number">STEP 0{index + 1}</span>
                   </div>
                   <h3>{title}</h3>
                   <p>{text}</p>
-                </div>
+                </li>
               ))}
+            </ol>
+            <div className="how-action">
+              <Link className="button navy" href="/vin-check">
+                Check a VIN for free <ArrowRight size={17} />
+              </Link>
+              <span>
+                <CircleCheck size={14} /> Free preview. No account needed.
+              </span>
             </div>
-            <Link className="button navy" href="/vin-check">
-              Check a VIN for free <ArrowRight size={17} />
-            </Link>
           </div>
         </section>
 

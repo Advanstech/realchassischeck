@@ -13,6 +13,7 @@ const ADMIN_ORDERS = /\/api\/v1\/admin\/orders(\?.*)?$/;
 const ADMIN_ORDER = /\/api\/v1\/admin\/orders\/[A-Z0-9-]+$/;
 const ADMIN_KYC = /\/api\/v1\/admin\/kyc(\?.*)?$/;
 const ADMIN_KYC_ONE = /\/api\/v1\/admin\/kyc\/[0-9a-f-]+$/;
+const ADMIN_ACCOUNT_REMOVE = /\/api\/v1\/admin\/accounts\/[0-9a-f-]+\/remove$/;
 const ADMIN_PROVIDERS = /\/api\/v1\/admin\/providers$/;
 const ADMIN_TRANSACTIONS = /\/api\/v1\/admin\/transactions(\?.*)?$/;
 const ADMIN_SWITCHES = /\/api\/v1\/admin\/switches$/;
@@ -20,6 +21,9 @@ const ADMIN_SWITCH = /\/api\/v1\/admin\/switches\/[a-z0-9._-]+$/i;
 const ADMIN_ANALYTICS = /\/api\/v1\/admin\/analytics(\?.*)?$/;
 const ADMIN_SETTINGS = /\/api\/v1\/admin\/settings$/;
 const ADMIN_ACTIVITY = /\/api\/v1\/admin\/activity(\?.*)?$/;
+const ADMIN_ALERTS = /\/api\/v1\/admin\/alerts(\?.*)?$/;
+const ADMIN_ALERT_ACK = /\/api\/v1\/admin\/alerts\/[0-9a-f-]+\/acknowledge$/;
+const ADMIN_ALERT_RESOLVE = /\/api\/v1\/admin\/alerts\/[0-9a-f-]+\/resolve$/;
 
 type Permission =
   | 'admin.read'
@@ -29,7 +33,9 @@ type Permission =
   | 'settings.write'
   | 'staff.manage'
   | 'kyc.read'
-  | 'kyc.review';
+  | 'kyc.review'
+  | 'accounts.remove'
+  | 'alerts.manage';
 
 interface StaffFixture {
   id: string;
@@ -38,6 +44,24 @@ interface StaffFixture {
   role: string;
   status: 'ACTIVE' | 'SUSPENDED';
   permissions: Permission[];
+}
+
+interface AlertFixture {
+  id: string;
+  type: string;
+  severity: string;
+  title: string;
+  detail: string;
+  orderPublicRef: string | null;
+  status: 'OPEN' | 'ACKNOWLEDGED' | 'RESOLVED';
+  occurrences: number;
+  firstSeenAt: string;
+  lastSeenAt: string;
+  lastNotifiedAt: string | null;
+  acknowledgedBy: string | null;
+  acknowledgedAt: string | null;
+  resolvedBy: string | null;
+  resolvedAt: string | null;
 }
 
 const ALL_PERMISSIONS: Permission[] = [
@@ -49,11 +73,13 @@ const ALL_PERMISSIONS: Permission[] = [
   'staff.manage',
   'kyc.read',
   'kyc.review',
+  'accounts.remove',
+  'alerts.manage',
 ];
 
 const PERMISSIONS_BY_ROLE: Readonly<Record<string, Permission[]>> = {
   SUPER_ADMIN: ALL_PERMISSIONS,
-  OPERATIONS: ['admin.read', 'orders.read', 'orders.write', 'kyc.read', 'kyc.review'],
+  OPERATIONS: ['admin.read', 'orders.read', 'orders.write', 'kyc.read', 'kyc.review', 'alerts.manage'],
   FINANCE: ['admin.read', 'orders.read', 'refunds.write', 'kyc.read'],
   SUPPORT: ['admin.read', 'orders.read', 'kyc.read'],
 };
@@ -79,6 +105,8 @@ const SUPPORT_USER: StaffFixture = {
 const ORDER_REF = 'RCC-ORD-7K3M9QXA';
 const PENDING_REF = 'RCC-ORD-4M2N8QWR';
 const APPLICANT_ID = '66666666-6666-4666-8666-666666666666';
+const MISMATCH_ALERT_ID = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
+const BACKLOG_ALERT_ID = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd';
 
 const ORDER_COUNTS = { pending: 2, paid: 1, delivered: 3, held: 1, refunded: 0, failed: 1 };
 const ORDER_TOTAL = 8;
@@ -245,6 +273,43 @@ async function installConsole(
       createdAt: '2026-12-24T08:00:00.000Z',
     },
   ];
+  const alerts: AlertFixture[] = [
+    {
+      id: MISMATCH_ALERT_ID,
+      type: 'AMOUNT_MISMATCH',
+      severity: 'CRITICAL',
+      title: `Payment amount mismatch on ${ORDER_REF}`,
+      detail:
+        'Expected GHS 149.00, gateway reported GHS 100.00. Order is HELD for staff review and the report is not released.',
+      orderPublicRef: ORDER_REF,
+      status: 'OPEN',
+      occurrences: 1,
+      firstSeenAt: '2026-12-30T09:00:00.000Z',
+      lastSeenAt: '2026-12-30T09:05:00.000Z',
+      lastNotifiedAt: '2026-12-30T09:05:00.000Z',
+      acknowledgedBy: null,
+      acknowledgedAt: null,
+      resolvedBy: null,
+      resolvedAt: null,
+    },
+    {
+      id: BACKLOG_ALERT_ID,
+      type: 'QUEUE_BACKLOG',
+      severity: 'WARNING',
+      title: 'Queue backlog on fulfilment',
+      detail: '30 jobs are waiting or delayed on the fulfilment queue.',
+      orderPublicRef: null,
+      status: 'OPEN',
+      occurrences: 1,
+      firstSeenAt: '2026-12-30T09:02:00.000Z',
+      lastSeenAt: '2026-12-30T09:02:00.000Z',
+      lastNotifiedAt: null,
+      acknowledgedBy: null,
+      acknowledgedAt: null,
+      resolvedBy: null,
+      resolvedAt: null,
+    },
+  ];
 
   await page.route(STAFF_ME, (route) =>
     signedIn
@@ -364,6 +429,17 @@ async function installConsole(
     }
     return json(route, { applicants: kycApplicants, counts, total: kycApplicants.length });
   });
+  await page.route(ADMIN_ACCOUNT_REMOVE, (route) => {
+    const id = route.request().url().split('/').slice(-2, -1)[0];
+    const index = kycApplicants.findIndex((item) => item.id === id);
+    if (index < 0) return apiError(route, 404, 'Buyer account not found.', 'NOT_FOUND');
+    const body = route.request().postDataJSON() as { reason?: string };
+    if (!body.reason || body.reason.trim().length < 3) {
+      return apiError(route, 400, 'Invalid request.', 'VALIDATION_FAILED');
+    }
+    kycApplicants.splice(index, 1);
+    return json(route, { id, removedAt: '2026-12-30T13:15:00.000Z' });
+  });
 
   await page.route(ADMIN_TRANSACTIONS, (route) =>
     json(route, { transactions: orderDetail(ORDER_REF).transactions, total: 1 }),
@@ -437,6 +513,86 @@ async function installConsole(
       ],
     }),
   );
+  await page.route(ADMIN_ALERTS, (route) => {
+    const status = new URL(route.request().url()).searchParams.get('status') ?? 'open';
+    const visible = alerts.filter((alert) =>
+      status === 'open'
+        ? alert.status !== 'RESOLVED'
+        : status === 'resolved'
+          ? alert.status === 'RESOLVED'
+          : true,
+    );
+    return json(route, {
+      alerts: visible,
+      counts: {
+        open: alerts.filter((alert) => alert.status === 'OPEN').length,
+        acknowledged: alerts.filter((alert) => alert.status === 'ACKNOWLEDGED').length,
+      },
+      monitoring: {
+        generatedAt: '2026-12-30T09:30:00.000Z',
+        queues: [
+          { name: 'fulfilment', waiting: 30, active: 1, delayed: 0, failed: 0, oldestWaitingSeconds: 420 },
+          { name: 'reconcile', waiting: 0, active: 0, delayed: 0, failed: 1, oldestWaitingSeconds: null },
+        ],
+        failedJobs: [
+          {
+            queue: 'reconcile',
+            id: 'job-7',
+            name: 'reconcile-orders',
+            failedReason: 'Gateway timeout',
+            failedAt: '2026-12-30T09:10:00.000Z',
+          },
+        ],
+        webhookFailures: [
+          { gateway: 'ngenius', failures: 2, lastFailureAt: '2026-12-30T09:12:00.000Z' },
+        ],
+        providers: [
+          {
+            provider: 'vinaudit',
+            lastSuccessAt: '2026-12-30T09:20:00.000Z',
+            callsLastHour: 12,
+            failuresLastHour: 1,
+          },
+        ],
+      },
+    });
+  });
+  await page.route(ADMIN_ALERT_ACK, (route) => {
+    if (!staff.permissions.includes('alerts.manage')) {
+      return apiError(route, 403, 'Your staff role cannot perform that action.', 'FORBIDDEN');
+    }
+    const id = route.request().url().split('/').slice(-2, -1)[0];
+    const index = alerts.findIndex((alert) => alert.id === id);
+    if (index < 0) return apiError(route, 404, 'Alert not found.', 'NOT_FOUND');
+    const current = alerts[index]!;
+    const updated =
+      current.status === 'OPEN'
+        ? {
+            ...current,
+            status: 'ACKNOWLEDGED' as const,
+            acknowledgedBy: staff.email,
+            acknowledgedAt: '2026-12-30T09:31:00.000Z',
+          }
+        : current;
+    alerts[index] = updated;
+    return json(route, updated);
+  });
+  await page.route(ADMIN_ALERT_RESOLVE, (route) => {
+    if (!staff.permissions.includes('alerts.manage')) {
+      return apiError(route, 403, 'Your staff role cannot perform that action.', 'FORBIDDEN');
+    }
+    const id = route.request().url().split('/').slice(-2, -1)[0];
+    const index = alerts.findIndex((alert) => alert.id === id);
+    if (index < 0) return apiError(route, 404, 'Alert not found.', 'NOT_FOUND');
+    const updated: AlertFixture = {
+      ...alerts[index]!,
+      status: 'RESOLVED',
+      resolvedBy: staff.email,
+      resolvedAt: '2026-12-30T09:32:00.000Z',
+    };
+    alerts[index] = updated;
+    return json(route, updated);
+  });
 }
 
 test('staff sign-in redirects to the requested screen and the console reads orders', async ({
@@ -543,6 +699,90 @@ test('KYC review approves an applicant and staff management creates an account',
   await capture(page, 'admin-staff-desktop');
 });
 
+test('a super admin removes a buyer account from the KYC card with a reason', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await installConsole(page);
+
+  await page.goto('/admin/kyc');
+  await expect(page.getByRole('heading', { name: 'Ama Mensah', level: 3 })).toBeVisible();
+
+  await page.getByRole('button', { name: 'Remove buyer account' }).click();
+  await page.getByRole('button', { name: 'Remove account' }).click();
+  await expect(page.locator('p.form-error')).toContainText(
+    'Add a short reason before removing this account.',
+  );
+  await capture(page, 'admin-kyc-remove-confirm-desktop');
+
+  await page.getByLabel('Reason for removal').fill('Duplicate account created in error');
+  const removedResponse = page.waitForResponse(
+    (response) =>
+      response.url().endsWith(`/api/v1/admin/accounts/${APPLICANT_ID}/remove`) &&
+      response.request().method() === 'POST',
+  );
+  await page.getByRole('button', { name: 'Remove account' }).click();
+  const response = await removedResponse;
+  expect(response.request().postDataJSON()).toEqual({ reason: 'Duplicate account created in error' });
+  expect(response.status()).toBe(200);
+  await expect(page.getByRole('status')).toContainText(
+    'Ama Mensah was removed. Their phone and email are free to use on another account.',
+  );
+  await expect(page.getByText('No applications are waiting on review.')).toBeVisible();
+  await capture(page, 'admin-kyc-removed-desktop');
+});
+
+test('a super admin acknowledges and resolves an alert and reads the monitoring snapshot', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await installConsole(page);
+
+  await page.goto('/admin/alerts');
+  await expect(page.getByRole('heading', { name: 'Alerts and monitoring', level: 1 })).toBeVisible();
+  const nav = page.getByRole('navigation', { name: 'Console sections' });
+  await expect(nav.getByRole('link', { name: 'Alerts, 2 open' })).toBeVisible();
+
+  const mismatch = page.locator('.alert-card', {
+    hasText: `Payment amount mismatch on ${ORDER_REF}`,
+  });
+  await expect(mismatch).toBeVisible();
+  await expect(mismatch.getByRole('link', { name: ORDER_REF })).toBeVisible();
+  await expect(page.locator('.alert-card', { hasText: 'Queue backlog on fulfilment' })).toBeVisible();
+
+  await expect(page.getByRole('heading', { name: 'System health' })).toBeVisible();
+  await expect(page.locator('.admin-table', { hasText: 'fulfilment' }).first()).toContainText('7 min');
+  await expect(page.getByText('Gateway timeout')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Payment webhook failures' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Provider calls' })).toBeVisible();
+  await capture(page, 'admin-alerts-desktop');
+
+  await mismatch.getByRole('button', { name: 'Acknowledge' }).click();
+  await expect(page.getByRole('status')).toContainText('was acknowledged.');
+  await expect(mismatch.locator('.pill', { hasText: 'Acknowledged' })).toBeVisible();
+  await expect(nav.getByRole('link', { name: 'Alerts, 1 open' })).toBeVisible();
+  await capture(page, 'admin-alerts-acknowledged-desktop');
+
+  await mismatch.getByRole('button', { name: 'Resolve' }).click();
+  await expect(page.getByRole('status')).toContainText('resolved and recorded in the audit log.');
+  await expect(mismatch).toHaveCount(0);
+  await expect(nav.getByRole('link', { name: 'Alerts, 1 open' })).toBeVisible();
+
+  await page.getByRole('button', { name: 'Resolved', exact: true }).click();
+  const resolvedCard = page.locator('.alert-card', {
+    hasText: `Payment amount mismatch on ${ORDER_REF}`,
+  });
+  await expect(resolvedCard).toBeVisible();
+  await expect(resolvedCard.locator('.pill', { hasText: 'Resolved' })).toBeVisible();
+  await expect(resolvedCard.getByRole('link', { name: ORDER_REF })).toBeVisible();
+  await capture(page, 'admin-alerts-resolved-desktop');
+
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/admin/alerts');
+  await expect(page.getByRole('heading', { name: 'Alerts and monitoring', level: 1 })).toBeVisible();
+  await expectNoOverflow(page);
+  await capture(page, 'admin-alerts-open-360');
+});
+
 test('a support role only sees permitted sections and gets a clear refusal on staff management', async ({
   page,
 }) => {
@@ -570,6 +810,18 @@ test('a support role only sees permitted sections and gets a clear refusal on st
   await expect(page.getByRole('heading', { name: 'KYC queue' })).toBeVisible();
   await expectNoOverflow(page);
   await capture(page, 'admin-overview-360');
+
+  await page.goto('/admin/kyc');
+  await expect(page.getByRole('heading', { name: 'Ama Mensah', level: 3 })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Remove buyer account' })).toHaveCount(0);
+
+  await page.goto('/admin/alerts');
+  await expect(page.getByRole('heading', { name: 'Alerts and monitoring', level: 1 })).toBeVisible();
+  await expect(page.locator('.alert-card', { hasText: 'Queue backlog on fulfilment' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Acknowledge' })).toHaveCount(0);
+  await expect(
+    page.getByText('Your role can read alerts but not acknowledge or resolve them.').first(),
+  ).toBeVisible();
 });
 
 test('analytics and audited settings work on desktop and 360 px', async ({ page }) => {
@@ -610,6 +862,7 @@ test('analytics and audited settings work on desktop and 360 px', async ({ page 
 test('every admin workspace stays responsive at 360 px', async ({ page }) => {
   await installConsole(page);
   const routes = [
+    { path: '/admin/alerts', heading: 'Alerts and monitoring', name: 'admin-alerts', desktop: true },
     { path: '/admin/orders', heading: 'Orders', name: 'admin-orders', desktop: false },
     { path: `/admin/orders/${ORDER_REF}`, heading: ORDER_REF, name: 'admin-order-detail', desktop: false },
     { path: '/admin/kyc', heading: 'KYC review', name: 'admin-kyc', desktop: false },
