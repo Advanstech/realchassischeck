@@ -509,7 +509,7 @@ test('the login page signs in with a password and refuses a wrong one', async ({
 
   await expect(page).toHaveURL(/\/account$/);
   await expect(page.getByRole('heading', { name: 'Hello, Ama Mensah.', level: 1 })).toBeVisible();
-  await expect(page.getByText(/No orders yet/)).toBeVisible();
+  await expect(page.getByText(/No vehicle checks yet/)).toBeVisible();
   expect(flow.passwordLogins).toEqual([
     { contact: 'ama@example.com', password: 'WrongPass1' },
     { contact: 'ama@example.com', password: 'Secret123' },

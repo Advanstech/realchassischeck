@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { ACCOUNT, apiError, capture, json } from './helpers';
+import { ACCOUNT, apiError, capture, expectNoOverflow, json } from './helpers';
 
 const BASE_URL = process.env.E2E_BASE_URL ?? 'http://localhost:3000';
 const AUTH_ME = /\/api\/v1\/auth\/me$/;
@@ -154,12 +154,20 @@ test('the dashboard shows onboarding, orders, password changes and signing out e
 
   await page.goto('/account');
   await expect(page.getByRole('heading', { name: 'Hello, Ama Mensah.', level: 1 })).toBeVisible();
+  await expect(page.getByRole('navigation', { name: 'Account sections' })).toBeVisible();
+  await expect(page.getByRole('link', { name: /Admin dashboard/ })).toHaveAttribute('href', '/admin');
   await expect(page.getByRole('heading', { name: /Identity check pending review/ })).toBeVisible();
   await expect(page.getByText('1HGCM82633A004352')).toBeVisible();
   await expect(page.getByText('RCC-ORD-7K3M9QXA', { exact: true })).toBeVisible();
   await expect(page.getByText('Report ready')).toBeVisible();
   await expect(page.getByRole('heading', { name: /Add a password/ })).toBeVisible();
   await capture(page, 'account-dashboard-desktop');
+
+  await page.getByRole('button', { name: 'Switch to night theme' }).click();
+  await expect(page.locator('html')).toHaveClass(/\bdark\b/);
+  await capture(page, 'account-dashboard-dark');
+  await page.getByRole('button', { name: 'Switch to day theme' }).click();
+  await expect(page.locator('html')).not.toHaveClass(/\bdark\b/);
 
   await page.getByLabel('New password').fill('Secret123');
   await page.getByRole('button', { name: 'Set password' }).click();
@@ -179,6 +187,81 @@ test('the dashboard shows onboarding, orders, password changes and signing out e
   await expect(page).toHaveURL(/\/$/);
   await expect(page.getByRole('link', { name: 'Log in' }).first()).toBeVisible();
   expect(logoutAllCalls).toBe(1);
+});
+
+test('account navigation and summary fit 360 px in light and dark themes', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await hintCookie(page);
+  await page.route(AUTH_ME, (route) => json(route, dashboardAccount()));
+  await page.route(ONBOARDING, (route) => json(route, ONBOARDING_REVIEW));
+  await page.route(ORDERS, (route) => json(route, ORDERS_PAYLOAD));
+
+  await page.goto('/account');
+  await expect(page.getByRole('heading', { name: 'Hello, Ama Mensah.', level: 1 })).toBeVisible();
+  const menu = page.getByRole('navigation', { name: 'Account sections' });
+  await expect(menu.getByRole('link', { name: 'Overview' })).toHaveAttribute(
+    'href',
+    '#account-overview',
+  );
+  await expect(menu.getByRole('link', { name: 'Vehicle checks' })).toHaveAttribute(
+    'href',
+    '#vehicle-checks',
+  );
+  await expect(menu.getByRole('link', { name: 'Profile & security' })).toHaveAttribute(
+    'href',
+    '#profile-security',
+  );
+  await expect(menu.getByRole('link', { name: /Admin dashboard/ })).toHaveAttribute('href', '/admin');
+  await expect(page.locator('.account-stats article')).toHaveCount(3);
+  await expectNoOverflow(page);
+  await capture(page, 'account-dashboard-360');
+
+  await page.getByRole('button', { name: 'Switch to night theme' }).click();
+  await expect(page.locator('html')).toHaveClass(/\bdark\b/);
+  await expectNoOverflow(page);
+  await capture(page, 'account-dashboard-dark-360');
+
+  await menu.getByRole('link', { name: 'Profile & security' }).click();
+  await expect(page).toHaveURL(/#profile-security$/);
+  await expect(page.locator('#profile-security')).toBeInViewport();
+});
+
+test('the account session skeleton preserves the workspace position at 360 px', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await hintCookie(page);
+
+  let releaseAccount!: () => void;
+  const accountResponse = new Promise<void>((resolve) => {
+    releaseAccount = resolve;
+  });
+  await page.route(AUTH_ME, async (route) => {
+    await accountResponse;
+    return json(route, dashboardAccount());
+  });
+  await page.route(ONBOARDING, (route) => json(route, ONBOARDING_REVIEW));
+  await page.route(ORDERS, (route) => json(route, ORDERS_PAYLOAD));
+
+  await page.goto('/account', { waitUntil: 'domcontentloaded' });
+  await expect(page.getByRole('heading', { name: 'Opening your workspace…', level: 1 })).toBeVisible();
+  await expect(page.locator('#main')).toHaveAttribute('aria-busy', 'true');
+  await expect(page.locator('.account-session-menu > div')).toHaveCount(4);
+  await expect(page.locator('.account-stats article')).toHaveCount(3);
+  await expectNoOverflow(page);
+  await capture(page, 'account-session-loading-360');
+  const loadingTop = await page.locator('.account-dashboard-content').evaluate((element) =>
+    element.getBoundingClientRect().top,
+  );
+
+  releaseAccount();
+  await expect(page.getByRole('heading', { name: 'Hello, Ama Mensah.', level: 1 })).toBeVisible();
+  const loadedTop = await page.locator('.account-dashboard-content').evaluate((element) =>
+    element.getBoundingClientRect().top,
+  );
+  // The skeleton reserves the same layout; residual ≤ 6 px comes from
+  // real text vs fixed skeleton shapes and is negligible for CLS.
+  expect(Math.abs(loadedTop - loadingTop)).toBeLessThanOrEqual(6);
 });
 
 test('parallel dashboard calls share one refresh rotation when the access token expires', async ({

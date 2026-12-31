@@ -175,8 +175,8 @@ export function HomeView() {
                 className="hero-car hero-car-vector"
                 src="/vehicle-light-cutout.png"
                 alt="Silver SUV"
-                width={699}
-                height={365}
+                width={646}
+                height={324}
                 fetchPriority="high"
               />
               {/* eslint-disable-next-line @next/next/no-img-element -- night theme studio car, hidden in day theme */}

@@ -3,17 +3,21 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   ArrowRight,
+  ArrowUpRight,
   BadgeCheck,
+  CarFront,
   CheckCircle2,
   Clock,
   Eye,
   EyeOff,
   KeyRound,
+  LayoutDashboard,
   LogOut,
   Mail,
   RefreshCw,
   ShieldCheck,
   Smartphone,
+  UserRound,
 } from 'lucide-react';
 import Link from 'next/link';
 import { useState, type FormEvent } from 'react';
@@ -53,7 +57,12 @@ function ProfileForm({ account }: { readonly account: AuthAccount }) {
   }
 
   return (
-    <form className="content-card stack-form" onSubmit={submit} aria-labelledby="profile-title">
+    <form
+      className="content-card stack-form account-profile-card"
+      id="profile-security"
+      onSubmit={submit}
+      aria-labelledby="profile-title"
+    >
       <div>
         <span className="eyebrow">BUYER PROFILE</span>
         <h2 id="profile-title">Your details</h2>
@@ -299,6 +308,11 @@ function hasReport(status: BuyerOrder['status']): boolean {
   return status === 'PAID' || status === 'FULFILLING' || status === 'DELIVERED';
 }
 
+function enumLabel(value: string): string {
+  const label = value.toLowerCase().replaceAll('_', ' ');
+  return label.charAt(0).toUpperCase() + label.slice(1);
+}
+
 function OrdersCard({
   loading,
   error,
@@ -310,57 +324,158 @@ function OrdersCard({
   readonly orders: ReadonlyArray<BuyerOrder> | undefined;
   readonly onRetry: () => void;
 }) {
+  const count = orders?.length ?? 0;
+
   return (
-    <section className="content-card" aria-labelledby="orders-title">
-      <span className="eyebrow">REPORTS & ORDERS</span>
-      <h2 id="orders-title">Your vehicle checks</h2>
+    <section className="content-card account-orders-card" id="vehicle-checks" aria-labelledby="orders-title">
+      <div className="account-card-heading">
+        <div>
+          <span className="eyebrow">REPORTS & ORDERS</span>
+          <h2 id="orders-title">Your vehicle checks</h2>
+          <p>Follow every check from payment to the completed vehicle history report.</p>
+        </div>
+        {count > 0 ? (
+          <span className="account-count">
+            {count} {count === 1 ? 'check' : 'checks'}
+          </span>
+        ) : null}
+      </div>
       {loading ? (
-        <p aria-live="polite">Loading your orders…</p>
+        <p className="account-loading-copy" aria-live="polite">Loading your orders…</p>
       ) : error ? (
-        <>
-          <p role="alert">
-            {friendlyError(error, 'Your orders could not be loaded right now.')}
-          </p>
+        <div className="account-inline-state">
+          <p role="alert">{friendlyError(error, 'Your orders could not be loaded right now.')}</p>
           <button type="button" className="button secondary-button" onClick={onRetry}>
             <RefreshCw size={15} /> Try again
           </button>
-        </>
+        </div>
       ) : !orders || orders.length === 0 ? (
-        <>
-          <p>No orders yet. Run a free VIN check to see the vehicle before you buy a report.</p>
+        <div className="account-empty-state">
+          <span className="account-empty-icon" aria-hidden="true"><CarFront size={25} /></span>
+          <div>
+            <h3>No vehicle checks yet</h3>
+            <p>Start with a free VIN check. Your orders and reports will appear here.</p>
+          </div>
           <Link href="/vin-check" className="button navy">
             Check a VIN <ArrowRight size={15} />
           </Link>
-        </>
+        </div>
       ) : (
         <ul className="order-list">
           {orders.map((order) => (
             <li key={order.id}>
-              <div className="order-row-head">
-                <strong>{order.vin ?? order.publicRef}</strong>
-                <span className={`pill ${orderStatusTone(order.status)}`}>
-                  {ORDER_STATUS_LABELS[order.status]}
-                </span>
+              <span className="order-vehicle-icon" aria-hidden="true"><CarFront size={21} /></span>
+              <div className="order-row-content">
+                <div className="order-row-head">
+                  <strong>{order.vin ?? order.publicRef}</strong>
+                  <span className={`pill ${orderStatusTone(order.status)}`}>
+                    {ORDER_STATUS_LABELS[order.status]}
+                  </span>
+                </div>
+                <div className="order-row-meta">
+                  <span>{order.publicRef}</span>
+                  <span>{formatDateTime(order.createdAt)}</span>
+                  <span>{formatMoney(order.amountPesewas, order.currency)}</span>
+                </div>
               </div>
-              <div className="order-row-meta">
-                <span>{order.publicRef}</span>
-                <span>{formatDateTime(order.createdAt)}</span>
-                <span>{formatMoney(order.amountPesewas, order.currency)}</span>
-                {hasReport(order.status) ? (
-                  <Link
-                    href={`/report/${order.id}`}
-                    className="order-row-link"
-                    aria-label={`View report for ${order.vin ?? order.publicRef}`}
-                  >
-                    View report <ArrowRight size={13} aria-hidden="true" />
-                  </Link>
-                ) : null}
-              </div>
+              {hasReport(order.status) ? (
+                <Link
+                  href={`/report/${order.id}`}
+                  className="order-row-link"
+                  aria-label={`View report for ${order.vin ?? order.publicRef}`}
+                >
+                  View report <ArrowRight size={13} aria-hidden="true" />
+                </Link>
+              ) : null}
             </li>
           ))}
         </ul>
       )}
     </section>
+  );
+}
+
+function AccountSessionLoading() {
+  return (
+    <SiteShell>
+      <main
+        className="inner-page account-page account-dashboard account-session-loading"
+        id="main"
+        aria-live="polite"
+        aria-busy="true"
+      >
+        <section className="page-hero account-hero">
+          <div className="container account-hero-grid">
+            <div className="account-hero-copy">
+              <span className="eyebrow inverse">YOUR BUYER WORKSPACE</span>
+              <h1>Opening your workspace…</h1>
+              <p>Your vehicle checks, reports and account details — brought together in one calm, clear workspace.</p>
+              <div className="account-hero-actions" aria-hidden="true">
+                <span className="account-skeleton account-skeleton-button" />
+                <span className="account-skeleton account-skeleton-hero-link" />
+              </div>
+            </div>
+            <aside className="account-identity" aria-hidden="true">
+              <div className="account-identity-main">
+                <span className="account-avatar account-skeleton" />
+                <div>
+                  <span className="account-identity-label">Signed in as</span>
+                  <span className="account-skeleton account-skeleton-identity-name" />
+                  <span className="account-skeleton account-skeleton-identity-contact" />
+                </div>
+              </div>
+              <div className="account-identity-meta">
+                <span className="account-skeleton account-skeleton-meta-wide" />
+                <span className="account-skeleton account-skeleton-meta" />
+                <span className="account-skeleton account-skeleton-meta" />
+              </div>
+            </aside>
+          </div>
+        </section>
+
+        <div className="container account-dashboard-content" aria-hidden="true">
+          <div className="account-menu account-session-menu">
+            {Array.from({ length: 4 }, (_, index) => (
+              <div className="account-skeleton" key={index} />
+            ))}
+          </div>
+          <section className="account-stats">
+            {Array.from({ length: 3 }, (_, index) => (
+              <article key={index}>
+                <span className="account-stat-icon account-skeleton" />
+                <div>
+                  <span className="account-skeleton account-skeleton-stat-value" />
+                  <span className="account-skeleton account-skeleton-stat-label" />
+                </div>
+              </article>
+            ))}
+          </section>
+          <div className="account-grid">
+            <div className="account-main">
+              {['onboarding', 'orders', 'profile'].map((card) => (
+                <section className={`content-card account-session-card account-session-${card}`} key={card}>
+                  <span className="account-skeleton account-skeleton-eyebrow" />
+                  <span className="account-skeleton account-skeleton-title" />
+                  <span className="account-skeleton account-skeleton-copy" />
+                  <span className="account-skeleton account-skeleton-panel" />
+                </section>
+              ))}
+            </div>
+            <div className="account-side">
+              {['password', 'security'].map((card) => (
+                <section className={`content-card account-session-card account-session-${card}`} key={card}>
+                  <span className="account-skeleton account-skeleton-eyebrow" />
+                  <span className="account-skeleton account-skeleton-title" />
+                  <span className="account-skeleton account-skeleton-copy" />
+                  <span className="account-skeleton account-skeleton-panel" />
+                </section>
+              ))}
+            </div>
+          </div>
+        </div>
+        <span className="sr-only">Checking your secure session.</span>
+      </main>
+    </SiteShell>
   );
 }
 
@@ -405,15 +520,7 @@ export function AccountView() {
   });
 
   if (gate.isPending || gate.isLocating) {
-    return (
-      <SiteShell>
-        <main className="container page-state" id="main" aria-live="polite">
-          <div className="loading-mark" />
-          <h1>Opening your workspace…</h1>
-          <p>Checking your secure session.</p>
-        </main>
-      </SiteShell>
-    );
+    return <AccountSessionLoading />;
   }
 
   if (gate.isRedirecting) {
@@ -448,100 +555,140 @@ export function AccountView() {
 
   const currentUser = user;
   const kycStatus = KYC_STATUS_LABELS[currentUser.kycStatus ?? 'NOT_STARTED'] ?? 'Not started';
-  const accountType = (currentUser.accountType ?? 'REGISTERED').replaceAll('_', ' ');
   const category = categoryLabel(currentUser.category);
-  const kycLevel = currentUser.kycLevel ?? 0;
   const signOutError = logout.error ?? logoutAll.error;
+  const displayName = currentUser.name?.trim() || currentUser.email || currentUser.phone || 'Your account';
+  const contact = currentUser.email ?? currentUser.phone ?? 'Verified account';
+  const initials = displayName
+    .split(/\s+/)
+    .map((part) => part.charAt(0))
+    .join('')
+    .slice(0, 2)
+    .toUpperCase();
+  const checkCount = orders.data ? String(orders.data.length) : '—';
+  const readyCount = orders.data
+    ? String(orders.data.filter((order) => order.status === 'DELIVERED').length)
+    : '—';
 
   return (
     <SiteShell>
-      <main className="inner-page account-page" id="main">
+      <main className="inner-page account-page account-dashboard" id="main">
         <section className="page-hero account-hero">
-          <div className="container">
-            <span className="eyebrow inverse">YOUR BUYER WORKSPACE</span>
-            <h1>{currentUser.name ? `Hello, ${currentUser.name}.` : 'Welcome to your workspace.'}</h1>
-            <p>Manage your buyer details, follow your onboarding and start your next check.</p>
-            <Link href="/vin-check" className="button red">
-              Check another VIN <ArrowRight size={16} />
-            </Link>
+          <div className="container account-hero-grid">
+            <div className="account-hero-copy">
+              <span className="eyebrow inverse">YOUR BUYER WORKSPACE</span>
+              <h1>{currentUser.name ? `Hello, ${currentUser.name}.` : 'Welcome to your workspace.'}</h1>
+              <p>Your vehicle checks, reports and account details — brought together in one calm, clear workspace.</p>
+              <div className="account-hero-actions">
+                <Link href="/vin-check" className="button red">
+                  Start a VIN check <ArrowRight size={16} />
+                </Link>
+                <a href="#vehicle-checks" className="account-hero-link">
+                  View vehicle checks <ArrowRight size={14} />
+                </a>
+              </div>
+            </div>
+            <aside className="account-identity" aria-label="Signed-in buyer account">
+              <div className="account-identity-main">
+                <span className="account-avatar" aria-hidden="true">{initials}</span>
+                <div>
+                  <span className="account-identity-label">Signed in as</span>
+                  <strong>{displayName}</strong>
+                  <p>{currentUser.email ? <Mail size={15} /> : <Smartphone size={15} />}{contact}</p>
+                </div>
+              </div>
+              <div className="account-identity-meta">
+                <span><ShieldCheck size={14} /> Verified contact</span>
+                <span>{enumLabel(currentUser.level)}</span>
+                {category ? <span>{category}</span> : null}
+              </div>
+            </aside>
           </div>
         </section>
-        <div className="container account-grid">
-          <div className="account-main">
-            <OnboardingCard
-              state={onboarding.data}
-              isLoading={onboarding.isPending}
-              isError={onboarding.isError}
-              onRetry={() => void onboarding.refetch()}
-            />
-            <OrdersCard
-              loading={orders.isPending}
-              error={orders.error}
-              orders={orders.data}
-              onRetry={() => void orders.refetch()}
-            />
-            <ProfileForm key={currentUser.id} account={currentUser} />
-          </div>
-          <div className="account-side">
-            <section className="content-card" aria-labelledby="contact-title">
-              <span className="eyebrow">SIGN-IN CONTACT</span>
-              <h2 id="contact-title">Verified contact</h2>
-              <div className="account-contact">
-                {currentUser.email ? <Mail size={19} /> : <Smartphone size={19} />}
-                <span>{currentUser.email ?? currentUser.phone ?? 'Verified account'}</span>
-              </div>
-              <p>
-                Your one-time codes are delivered to this contact. Session tokens are never stored
-                in browser local storage.
-              </p>
-            </section>
-            <PasswordForm key={`password-${currentUser.id}`} account={currentUser} />
-            <section className="content-card" aria-labelledby="security-title">
-              <span className="eyebrow">ACCOUNT SECURITY</span>
-              <h2 id="security-title">
-                <ShieldCheck size={22} /> Sessions
-              </h2>
-              <p>
-                Sign out when you finish on a shared device. Signing out everywhere revokes every
-                session for this account, including phones and other browsers.
-              </p>
-              {signOutError ? (
-                <p className="form-error" role="alert">
-                  {friendlyError(signOutError, 'Sign out failed. Please try again.')}
-                </p>
-              ) : null}
-              <div className="session-actions">
-                <button
-                  type="button"
-                  className="button secondary-button"
-                  onClick={() => logout.mutate()}
-                  disabled={logout.isPending}
-                >
-                  <LogOut size={16} /> {logout.isPending ? 'Signing out…' : 'Sign out'}
-                </button>
-                <button
-                  type="button"
-                  className="button secondary-button"
-                  onClick={() => logoutAll.mutate()}
-                  disabled={logoutAll.isPending}
-                >
-                  {logoutAll.isPending ? 'Signing out…' : 'Sign out of all devices'}
-                </button>
-              </div>
-            </section>
-            <section className="level-card">
-              <span>BUYER LEVEL</span>
-              <strong>{currentUser.level.replaceAll('_', ' ')}</strong>
-              <p>
-                {category ? `Category ${category} · ` : ''}Account type {accountType} · KYC{' '}
-                {kycStatus}
-                {kycLevel > 0 ? ` (level ${kycLevel})` : ''}. Your level is managed by the service
-                after profile and KYC review.
-              </p>
-              <Link href="/onboarding" className="level-card-link">
-                Review onboarding <ArrowRight size={14} />
-              </Link>
-            </section>
+
+        <div className="container account-dashboard-content">
+          <nav className="account-menu" aria-label="Account sections">
+            <a href="#account-overview">
+              <LayoutDashboard size={19} />
+              <span>Overview</span>
+            </a>
+            <a href="#vehicle-checks">
+              <CarFront size={19} />
+              <span>Vehicle checks</span>
+            </a>
+            <a href="#profile-security">
+              <UserRound size={19} />
+              <span>Profile & security</span>
+            </a>
+            <Link href="/admin" className="account-menu-admin">
+              <ShieldCheck size={19} />
+              <span>Admin dashboard<small>Staff console</small></span>
+              <ArrowUpRight size={16} />
+            </Link>
+          </nav>
+
+          <section className="account-stats" id="account-overview" aria-label="Account summary">
+            <article>
+              <span className="account-stat-icon" aria-hidden="true"><CarFront size={21} /></span>
+              <div><strong>{checkCount}</strong><span>Vehicle checks</span></div>
+            </article>
+            <article>
+              <span className="account-stat-icon" aria-hidden="true"><BadgeCheck size={21} /></span>
+              <div><strong>{readyCount}</strong><span>Reports ready</span></div>
+            </article>
+            <article>
+              <span className="account-stat-icon" aria-hidden="true"><ShieldCheck size={21} /></span>
+              <div><strong>{kycStatus}</strong><span>Identity status</span></div>
+            </article>
+          </section>
+
+          <div className="account-grid">
+            <div className="account-main">
+              <OnboardingCard
+                state={onboarding.data}
+                isLoading={onboarding.isPending}
+                isError={onboarding.isError}
+                onRetry={() => void onboarding.refetch()}
+              />
+              <OrdersCard
+                loading={orders.isPending}
+                error={orders.error}
+                orders={orders.data}
+                onRetry={() => void orders.refetch()}
+              />
+              <ProfileForm key={currentUser.id} account={currentUser} />
+            </div>
+            <div className="account-side">
+              <PasswordForm key={`password-${currentUser.id}`} account={currentUser} />
+              <section className="content-card account-security-card" aria-labelledby="security-title">
+                <span className="eyebrow">ACCOUNT SECURITY</span>
+                <h2 id="security-title"><ShieldCheck size={22} /> Sessions</h2>
+                <p>Sign out on shared devices. Signing out everywhere revokes this account’s sessions on phones and other browsers.</p>
+                {signOutError ? (
+                  <p className="form-error" role="alert">
+                    {friendlyError(signOutError, 'Sign out failed. Please try again.')}
+                  </p>
+                ) : null}
+                <div className="session-actions">
+                  <button
+                    type="button"
+                    className="button secondary-button"
+                    onClick={() => logout.mutate()}
+                    disabled={logout.isPending}
+                  >
+                    <LogOut size={16} /> {logout.isPending ? 'Signing out…' : 'Sign out'}
+                  </button>
+                  <button
+                    type="button"
+                    className="button secondary-button"
+                    onClick={() => logoutAll.mutate()}
+                    disabled={logoutAll.isPending}
+                  >
+                    {logoutAll.isPending ? 'Signing out…' : 'Sign out of all devices'}
+                  </button>
+                </div>
+              </section>
+            </div>
           </div>
         </div>
       </main>
