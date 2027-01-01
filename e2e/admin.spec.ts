@@ -902,3 +902,45 @@ test('staff sign-in fits 360 px', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Sign in', exact: true })).toBeVisible();
   await capture(page, 'admin-login-360');
 });
+
+test('an expired access token rotates once and opens the console without signing in again', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await installConsole(page);
+  let refreshed = false;
+  let refreshCalls = 0;
+  let expiredProbes = 0;
+  await page.route(STAFF_ME, (route) => {
+    if (refreshed) return json(route, SUPER_ADMIN);
+    expiredProbes += 1;
+    return apiError(route, 401, 'Your staff session has expired.', 'UNAUTHENTICATED');
+  });
+  await page.route(STAFF_REFRESH, (route) => {
+    refreshCalls += 1;
+    refreshed = true;
+    return json(route, staffSession(SUPER_ADMIN));
+  });
+
+  await page.goto('/admin/orders');
+  await expect(page.getByRole('heading', { name: 'Orders', level: 1 })).toBeVisible();
+  await expect(page).toHaveURL(/\/admin\/orders$/);
+  // Concurrent probes share one rotation; the console opens on the rotated session.
+  expect(refreshCalls).toBe(1);
+  expect(expiredProbes).toBeLessThanOrEqual(2);
+});
+
+test('a failed session check keeps the retry panel instead of bouncing to sign-in', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await installConsole(page);
+  await page.route(STAFF_ME, (route) => apiError(route, 500, 'Internal error.', 'INTERNAL'));
+  await page.route(STAFF_REFRESH, (route) => apiError(route, 500, 'Internal error.', 'INTERNAL'));
+
+  await page.goto('/admin/orders');
+  await expect(
+    page.getByRole('heading', { name: 'We couldn’t check your staff session.' }),
+  ).toBeVisible();
+  await expect(page).toHaveURL(/\/admin\/orders$/);
+});

@@ -42,6 +42,7 @@ import {
   type BuyerOrder,
 } from '@/lib/orders';
 import { AUTH_QUERY_KEY, useRequiredBuyer } from '@/lib/use-auth';
+import { useStaff } from '@/lib/use-staff';
 
 function ProfileForm({ account }: { readonly account: AuthAccount }) {
   const queryClient = useQueryClient();
@@ -483,6 +484,9 @@ export function AccountView() {
   const queryClient = useQueryClient();
   const gate = useRequiredBuyer();
   const user = gate.account;
+  // Staff console entry is only offered to a signed-in staff identity (separate
+  // rcc_staff_* cookies); ordinary buyers never see it.
+  const staff = useStaff(undefined, { enabled: Boolean(user) });
 
   const onboarding = useQuery({
     queryKey: ONBOARDING_QUERY_KEY,
@@ -620,11 +624,13 @@ export function AccountView() {
               <UserRound size={19} />
               <span>Profile & security</span>
             </a>
-            <Link href="/admin" className="account-menu-admin">
-              <ShieldCheck size={19} />
-              <span>Admin dashboard<small>Staff console</small></span>
-              <ArrowUpRight size={16} />
-            </Link>
+            {staff.staff ? (
+              <Link href="/admin" className="account-menu-admin">
+                <ShieldCheck size={19} />
+                <span>Admin dashboard<small>Staff console</small></span>
+                <ArrowUpRight size={16} />
+              </Link>
+            ) : null}
           </nav>
 
           <section className="account-stats" id="account-overview" aria-label="Account summary">

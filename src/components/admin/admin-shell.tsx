@@ -70,10 +70,12 @@ export function AdminShell({ children, initialStaff }: { readonly children: Reac
   const openAlerts = alerts.data?.counts.open ?? 0;
 
   useEffect(() => {
-    if (!isPending && !staff) {
+    // Only a clean "no session" answer redirects. A transport or API error keeps
+    // the retry panel on screen instead of bouncing a signed-in member to sign-in.
+    if (!isPending && !isError && !staff) {
       router.replace(`/admin/login?next=${encodeURIComponent(pathname || '/admin')}`);
     }
-  }, [isPending, staff, router, pathname]);
+  }, [isPending, isError, staff, router, pathname]);
 
   useEffect(() => {
     if (!navOpen) return;

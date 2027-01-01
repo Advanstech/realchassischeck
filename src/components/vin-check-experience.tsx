@@ -45,6 +45,7 @@ import { LookupCard } from '@/components/lookup-card';
 import { FaqSection } from '@/components/faq-section';
 import type { PreviewPayload, PreviewStatus } from '@/lib/api';
 import { describeVerificationRoute } from '@/lib/routing';
+import { useHydrated } from '@/lib/use-hydrated';
 
 const chapters = [
   {
@@ -116,6 +117,8 @@ function VehicleResponse({
   readonly onOpenPreview: () => void;
 }) {
   const reduceMotion = useReducedMotion();
+  // Motion renders animate targets as inline styles on the server; attach them after hydration instead.
+  const hydrated = useHydrated();
   const route = preview ? describeVerificationRoute(preview) : null;
   const vehicleName = preview?.decode
     ? `${preview.decode.year} ${preview.decode.make} ${preview.decode.model}`
@@ -199,7 +202,7 @@ function VehicleResponse({
             key="idle"
             className="vin-response-content"
             initial={false}
-            animate={{ opacity: 1, y: 0 }}
+            animate={hydrated ? { opacity: 1, y: 0 } : undefined}
             exit={{ opacity: 0 }}
           >
             <span className="vin-response-icon">
@@ -227,6 +230,8 @@ function VehicleStage({
   readonly onOpenPreview: () => void;
 }) {
   const reduceMotion = useReducedMotion();
+  // Attach transforms only after hydration: SSR inline style attributes are blocked by the nonce-only CSP.
+  const hydrated = useHydrated();
   const pointerX = useMotionValue(0);
   const pointerY = useMotionValue(0);
   const rotateX = useSpring(useTransform(pointerY, [-0.5, 0.5], [6, -6]), {
@@ -261,7 +266,7 @@ function VehicleStage({
       <div className="vin-stage-orbit orbit-two" aria-hidden="true" />
       <m.div
         className={`vin-stage is-${phase}`}
-        style={{ rotateX, rotateY, transformPerspective: 1200 }}
+        style={hydrated ? { rotateX, rotateY, transformPerspective: 1200 } : undefined}
         data-vin-motion
       >
         <div className="vin-stage-topbar">
@@ -322,6 +327,8 @@ function VehicleStage({
 export function VinCheckExperience() {
   const router = useRouter();
   const reduceMotion = useReducedMotion();
+  // The stylesheet carries the pre-hydration pose; Motion takes over through the CSSOM afterwards.
+  const hydrated = useHydrated();
   const storyRef = useRef<HTMLElement>(null);
   const [phase, setPhase] = useState<LookupPhase>('idle');
   const [preview, setPreview] = useState<PreviewPayload | null>(null);
@@ -445,7 +452,11 @@ export function VinCheckExperience() {
           <div className="vin-story-sticky">
             <m.div
               className="vin-report-scene"
-              style={{ rotateX: reportRotateX, rotateY: reportRotateY, y: reportY }}
+              style={
+                hydrated
+                  ? { rotateX: reportRotateX, rotateY: reportRotateY, y: reportY }
+                  : undefined
+              }
               data-vin-motion
             >
               <div className="vin-report-sheet sheet-back" aria-hidden="true" />
@@ -462,7 +473,7 @@ export function VinCheckExperience() {
                   <strong>1HG·CM826·33A·004352</strong>
                 </div>
                 <div className="vin-report-progress" aria-hidden="true">
-                  <m.span style={{ scaleY: storyProgress }} />
+                  <m.span style={hydrated ? { scaleY: storyProgress } : undefined} />
                 </div>
                 <ol className="vin-report-rows">
                   {chapters.map(({ icon: Icon, number, title }, index) => (
@@ -486,8 +497,8 @@ export function VinCheckExperience() {
                   <m.p
                     className="vin-report-note"
                     key={activeChapter}
-                    initial={reduceMotion ? false : { opacity: 0, y: 6 }}
-                    animate={{ opacity: 1, y: 0 }}
+                    initial={hydrated && !reduceMotion ? { opacity: 0, y: 6 } : false}
+                    animate={hydrated ? { opacity: 1, y: 0 } : undefined}
                     exit={{ opacity: 0 }}
                   >
                     {chapters[activeChapter]?.note}

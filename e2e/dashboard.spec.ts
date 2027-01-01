@@ -1,5 +1,13 @@
 import { expect, test, type Page } from '@playwright/test';
-import { ACCOUNT, apiError, capture, expectNoOverflow, json } from './helpers';
+import {
+  ACCOUNT,
+  apiError,
+  capture,
+  expectNoOverflow,
+  json,
+  mockNoStaffSession,
+  mockStaffSession,
+} from './helpers';
 
 const BASE_URL = process.env.E2E_BASE_URL ?? 'http://localhost:3000';
 const AUTH_ME = /\/api\/v1\/auth\/me$/;
@@ -151,11 +159,13 @@ test('the dashboard shows onboarding, orders, password changes and signing out e
     signedOut = true;
     return route.fulfill({ status: 204, body: '' });
   });
+  await mockNoStaffSession(page);
 
   await page.goto('/account');
   await expect(page.getByRole('heading', { name: 'Hello, Ama Mensah.', level: 1 })).toBeVisible();
   await expect(page.getByRole('navigation', { name: 'Account sections' })).toBeVisible();
-  await expect(page.getByRole('link', { name: /Admin dashboard/ })).toHaveAttribute('href', '/admin');
+  // A plain buyer holds no staff identity, so the console entry stays hidden.
+  await expect(page.getByRole('link', { name: /Admin dashboard/ })).toHaveCount(0);
   await expect(page.getByRole('heading', { name: /Identity check pending review/ })).toBeVisible();
   await expect(page.getByText('1HGCM82633A004352')).toBeVisible();
   await expect(page.getByText('RCC-ORD-7K3M9QXA', { exact: true })).toBeVisible();
@@ -196,6 +206,7 @@ test('account navigation and summary fit 360 px in light and dark themes', async
   await page.route(AUTH_ME, (route) => json(route, dashboardAccount()));
   await page.route(ONBOARDING, (route) => json(route, ONBOARDING_REVIEW));
   await page.route(ORDERS, (route) => json(route, ORDERS_PAYLOAD));
+  await mockNoStaffSession(page);
 
   await page.goto('/account');
   await expect(page.getByRole('heading', { name: 'Hello, Ama Mensah.', level: 1 })).toBeVisible();
@@ -212,7 +223,7 @@ test('account navigation and summary fit 360 px in light and dark themes', async
     'href',
     '#profile-security',
   );
-  await expect(menu.getByRole('link', { name: /Admin dashboard/ })).toHaveAttribute('href', '/admin');
+  await expect(menu.getByRole('link', { name: /Admin dashboard/ })).toHaveCount(0);
   await expect(page.locator('.account-stats article')).toHaveCount(3);
   await expectNoOverflow(page);
   await capture(page, 'account-dashboard-360');
@@ -227,10 +238,31 @@ test('account navigation and summary fit 360 px in light and dark themes', async
   await expect(page.locator('#profile-security')).toBeInViewport();
 });
 
+test('a signed-in staff member sees the admin console entry on the account page', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await hintCookie(page);
+  await page.route(AUTH_ME, (route) => json(route, dashboardAccount()));
+  await page.route(ONBOARDING, (route) => json(route, ONBOARDING_REVIEW));
+  await page.route(ORDERS, (route) => json(route, ORDERS_PAYLOAD));
+  await mockStaffSession(page);
+
+  await page.goto('/account');
+  await expect(page.getByRole('heading', { name: 'Hello, Ama Mensah.', level: 1 })).toBeVisible();
+  const entry = page.getByRole('navigation', { name: 'Account sections' }).getByRole('link', {
+    name: /Admin dashboard/,
+  });
+  await expect(entry).toHaveAttribute('href', '/admin');
+  await expect(entry).toBeVisible();
+  await capture(page, 'account-dashboard-staff-admin-entry');
+});
+
 test('the account session skeleton preserves the workspace position at 360 px', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 800 });
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await hintCookie(page);
+  await mockNoStaffSession(page);
 
   let releaseAccount!: () => void;
   const accountResponse = new Promise<void>((resolve) => {
@@ -269,6 +301,7 @@ test('parallel dashboard calls share one refresh rotation when the access token 
 }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await hintCookie(page);
+  await mockNoStaffSession(page);
 
   const account = dashboardAccount({ hasPassword: true });
   let refreshCalls = 0;

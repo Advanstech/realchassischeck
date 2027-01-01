@@ -56,6 +56,9 @@ export function LoginView() {
   const [challenge, setChallenge] = useState<OtpChallenge | null>(null);
   const [resendIn, setResendIn] = useState(0);
   const [showPassword, setShowPassword] = useState(false);
+  // Stays true from a successful sign-in until the destination route unmounts this view,
+  // so the buyer sees feedback for the whole navigation, not only the API call.
+  const [redirecting, setRedirecting] = useState(false);
   const authView = challenge ? 'challenge' : mode;
   const authCardRef = useRef<HTMLElement | null>(null);
   const titleRef = useRef<HTMLHeadingElement | null>(null);
@@ -90,6 +93,7 @@ export function LoginView() {
 
   function completeSignIn(session: AuthSession) {
     queryClient.setQueryData(AUTH_QUERY_KEY, session.user);
+    setRedirecting(true);
     if (next) {
       // Return the buyer to the page that asked them to sign in (checkout, report…).
       router.push(next);
@@ -213,6 +217,8 @@ export function LoginView() {
   }
 
   const pending = request.isPending || verify.isPending || passwordSignIn.isPending;
+  // The form stays locked and labelled as busy while the post-sign-in navigation runs.
+  const busy = pending || redirecting;
   const formError = mode === 'password' ? passwordSignIn.error : request.error;
   const codeError = verify.error ?? request.error;
 
@@ -257,7 +263,7 @@ export function LoginView() {
           <section className="auth-card" aria-labelledby="auth-title" ref={authCardRef}>
           <div className="auth-panel" key={authView}>
           {challenge ? (
-            <form onSubmit={verifyCode} className="stack-form">
+            <form onSubmit={verifyCode} className="stack-form" aria-busy={busy}>
               <div>
                 <span className="eyebrow">CODE SENT</span>
                 <h1 id="auth-title" ref={titleRef} tabIndex={-1}>Enter your 6-digit code</h1>
@@ -325,12 +331,18 @@ export function LoginView() {
                   {friendlyError(codeError, 'We could not verify the code. Check it and try again.')}
                 </p>
               ) : null}
+              {redirecting ? (
+                <p className="auth-progress" role="status">
+                  <span className="loading-mark" aria-hidden="true" />
+                  Signed in. Opening your workspace…
+                </p>
+              ) : null}
               <button
                 type="submit"
                 className="button red auth-submit"
-                disabled={verify.isPending || code.length !== PIN_LENGTH}
+                disabled={busy || code.length !== PIN_LENGTH}
               >
-                {verify.isPending ? 'Verifying…' : 'Verify & sign in'} <ArrowRight size={17} />
+                {verify.isPending || redirecting ? 'Verifying…' : 'Verify & sign in'} <ArrowRight size={17} />
               </button>
               <div className="auth-secondary-actions">
                 <button
@@ -345,16 +357,21 @@ export function LoginView() {
                       ? `Resend code in ${resendIn}s`
                       : 'Resend code'}
                 </button>
-                <button type="button" onClick={startOver} disabled={verify.isPending}>
+                <button type="button" onClick={startOver} disabled={busy}>
                   Use a different email or phone
                 </button>
               </div>
-              <button type="button" className="auth-link-button" onClick={() => switchMode('password')}>
+              <button
+                type="button"
+                className="auth-link-button"
+                onClick={() => switchMode('password')}
+                disabled={redirecting}
+              >
                 Sign in with password instead
               </button>
             </form>
           ) : mode === 'password' ? (
-            <form onSubmit={signInWithPassword} className="stack-form">
+            <form onSubmit={signInWithPassword} className="stack-form" aria-busy={busy}>
               <div>
                 <span className="eyebrow">WELCOME BACK</span>
                 <h1 id="auth-title" ref={titleRef} tabIndex={-1}>Sign in to your account</h1>
@@ -376,7 +393,7 @@ export function LoginView() {
                 minLength={3}
                 maxLength={254}
                 required
-                disabled={pending}
+                disabled={busy}
               />
               <label htmlFor="auth-password">Password</label>
               <div className="password-input">
@@ -392,7 +409,7 @@ export function LoginView() {
                   }}
                   maxLength={128}
                   required
-                  disabled={pending}
+                  disabled={busy}
                 />
                 <button
                   type="button"
@@ -400,7 +417,7 @@ export function LoginView() {
                   aria-label={showPassword ? 'Hide password' : 'Show password'}
                   aria-pressed={showPassword}
                   onClick={() => setShowPassword((visible) => !visible)}
-                  disabled={pending}
+                  disabled={busy}
                 >
                   {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
                 </button>
@@ -413,14 +430,21 @@ export function LoginView() {
                   )}
                 </p>
               ) : null}
-              <button type="submit" className="button red auth-submit" disabled={pending}>
-                {passwordSignIn.isPending ? 'Signing in…' : 'Sign in with password'}{' '}
+              {redirecting ? (
+                <p className="auth-progress" role="status">
+                  <span className="loading-mark" aria-hidden="true" />
+                  Signed in. Opening your workspace…
+                </p>
+              ) : null}
+              <button type="submit" className="button red auth-submit" disabled={busy}>
+                {passwordSignIn.isPending || redirecting ? 'Signing in…' : 'Sign in with password'}{' '}
                 <ArrowRight size={17} />
               </button>
               <button
                 type="button"
                 className="auth-link-button"
                 onClick={() => switchMode('code')}
+                disabled={redirecting}
               >
                 Sign in with a 6-digit code instead
               </button>
@@ -453,7 +477,7 @@ export function LoginView() {
                 minLength={3}
                 maxLength={254}
                 required
-                disabled={pending}
+                disabled={busy}
               />
               <p className="field-hint">
                 Use your email address, or a Ghana mobile number like 024 123 4567.
@@ -466,7 +490,13 @@ export function LoginView() {
                   )}
                 </p>
               ) : null}
-              <button type="submit" className="button red auth-submit" disabled={pending}>
+              {redirecting ? (
+                <p className="auth-progress" role="status">
+                  <span className="loading-mark" aria-hidden="true" />
+                  Signed in. Opening your workspace…
+                </p>
+              ) : null}
+              <button type="submit" className="button red auth-submit" disabled={busy}>
                 {request.isPending ? 'Sending code…' : 'Send me a 6-digit code'}{' '}
                 <ArrowRight size={17} />
               </button>
@@ -474,6 +504,7 @@ export function LoginView() {
                 type="button"
                 className="auth-link-button"
                 onClick={() => switchMode('password')}
+                disabled={redirecting}
               >
                 Sign in with password instead
               </button>

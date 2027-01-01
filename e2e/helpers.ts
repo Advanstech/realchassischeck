@@ -8,6 +8,8 @@ export const PREVIEW_PUBLIC_ID = 'RCC-TEST2345';
 
 const BASE_URL = process.env.E2E_BASE_URL ?? 'http://localhost:3000';
 const AUTH_ME = /\/api\/v1\/auth\/me$/;
+const STAFF_ME = /\/api\/v1\/staff\/auth\/me$/;
+const STAFF_REFRESH = /\/api\/v1\/staff\/auth\/refresh$/;
 
 export const ACCOUNT = {
   id: '11111111-1111-4111-8111-111111111111',
@@ -124,9 +126,36 @@ export function apiError(route: Route, status: number, message: string, code = '
 }
 
 /**
+ * The account page probes the separate staff session before offering the admin
+ * console entry. A buyer has none: both the probe and its single refresh return 401.
+ */
+export async function mockNoStaffSession(page: Page) {
+  await page.route(STAFF_ME, (route) =>
+    apiError(route, 401, 'Not signed in to the staff console.', 'UNAUTHENTICATED'),
+  );
+  await page.route(STAFF_REFRESH, (route) =>
+    apiError(route, 401, 'No staff session.', 'UNAUTHENTICATED'),
+  );
+}
+
+/** A signed-in staff identity, so the account page offers the admin console entry. */
+export async function mockStaffSession(page: Page) {
+  await page.route(STAFF_ME, (route) =>
+    json(route, {
+      id: '33333333-3333-4333-8333-333333333333',
+      email: 'admin@realchassischeck.com',
+      name: 'Hanson Peprah',
+      role: 'SUPER_ADMIN',
+      status: 'ACTIVE',
+      permissions: ['admin.read'],
+    }),
+  );
+}
+
+/**
  * Seeds a signed-in buyer for a mocked test: the readable `rcc_session=1` hint
  * cookie the real API sets alongside the HttpOnly session cookies, plus the
- * `/auth/me` profile the buyer gates read.
+ * `/auth/me` profile the buyer gates read. Buyers never hold a staff session.
  */
 export async function mockBuyerSession(
   page: Page,
@@ -134,5 +163,6 @@ export async function mockBuyerSession(
 ): Promise<Record<string, unknown>> {
   await page.context().addCookies([{ name: 'rcc_session', value: '1', url: BASE_URL }]);
   await page.route(AUTH_ME, (route) => json(route, account));
+  await mockNoStaffSession(page);
   return account;
 }

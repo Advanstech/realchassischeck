@@ -301,8 +301,8 @@ export function HomeView() {
               <Globe2 size={22} />
               <span>ONE WORKSPACE. MORE CLARITY.</span>
             </div>
-            <div className="business-progress" aria-hidden="true">
-              <span style={{ transform: `translateX(${activeBusinessStep * 100}%)` }} />
+            <div className="business-progress" data-step={activeBusinessStep} aria-hidden="true">
+              <span />
             </div>
             <h3>
               Built for the way

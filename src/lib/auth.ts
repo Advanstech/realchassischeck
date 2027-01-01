@@ -93,11 +93,23 @@ let refreshInFlight: Promise<AuthSession> | null = null;
  */
 export function refreshSession(): Promise<AuthSession> {
   if (!refreshInFlight) {
-    refreshInFlight = rotateRefreshToken().finally(() => {
+    refreshInFlight = withRefreshLock(rotateRefreshToken).finally(() => {
       refreshInFlight = null;
     });
   }
   return refreshInFlight;
+}
+
+/**
+ * Tabs share one cookie jar, so two tabs that both saw a 401 would present the
+ * same refresh token and trip reuse detection, signing every device out. Web
+ * Locks serialises rotation across tabs of this origin; the second tab then
+ * spends the token the first tab was just handed.
+ */
+function withRefreshLock<T>(task: () => Promise<T>): Promise<T> {
+  const locks = typeof navigator === 'undefined' ? undefined : navigator.locks;
+  if (!locks) return task();
+  return locks.request('rcc-buyer-refresh', task);
 }
 
 async function rotateRefreshToken(): Promise<AuthSession> {

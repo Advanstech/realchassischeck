@@ -1,7 +1,6 @@
 'use client';
 
 import { ArrowUpRight, Globe2, Menu, Moon, Sun, X } from 'lucide-react';
-import Image from 'next/image';
 import Link from 'next/link';
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { CountryFlag } from '@/components/country-name';
@@ -18,14 +17,18 @@ export function BrandLogo({
   readonly priority?: boolean;
 }) {
   return (
-    <Image
+    // eslint-disable-next-line @next/next/no-img-element -- next/image adds an inline style attribute that the nonce-only CSP blocks
+    <img
       className={className}
       src="/logo-primary-900.png"
+      srcSet="/logo-primary-185.png 185w, /logo-primary-450.png 450w, /logo-primary-900.png 900w"
       alt="Real Chassis Check"
       width={900}
       height={267}
-      priority={priority}
       sizes="(max-width: 480px) 175px, (max-width: 768px) 185px, 225px"
+      loading={priority ? 'eager' : 'lazy'}
+      decoding="async"
+      fetchPriority={priority ? 'high' : undefined}
     />
   );
 }

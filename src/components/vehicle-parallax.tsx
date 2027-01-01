@@ -10,6 +10,7 @@ import {
   type MotionValue,
 } from 'motion/react';
 import { useRef } from 'react';
+import { useHydrated } from '@/lib/use-hydrated';
 
 type VehicleKind =
   | 'sedan'
@@ -133,6 +134,8 @@ function ParallaxVehicle({
   readonly progress: MotionValue<number>;
   readonly position: number;
 }) {
+  // Attach transforms only after hydration: SSR inline style attributes are blocked by the nonce-only CSP.
+  const hydrated = useHydrated();
   const x = useTransform(progress, [0, 1], vehicle.x);
   const y = useTransform(progress, [0, 1], vehicle.y);
   return (
@@ -140,7 +143,11 @@ function ParallaxVehicle({
       className={`vehicle-parallax-position vehicle-parallax-position-${position}`}
       data-mobile={vehicle.mobile ? 'true' : 'false'}
     >
-      <m.div className="vehicle-parallax-item" data-vehicle={vehicle.kind} style={{ x, y }}>
+      <m.div
+        className="vehicle-parallax-item"
+        data-vehicle={vehicle.kind}
+        style={hydrated ? { x, y } : undefined}
+      >
         <VehicleDrawing kind={vehicle.kind} reverse={vehicle.reverse} />
       </m.div>
     </div>

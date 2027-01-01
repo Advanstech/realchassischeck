@@ -1,8 +1,9 @@
 import { expect, test, type Page } from '@playwright/test';
-import { ACCOUNT, apiError, capture, expectNoOverflow, json } from './helpers';
+import { ACCOUNT, apiError, capture, expectNoOverflow, json, mockNoStaffSession } from './helpers';
 
 const POST_REQUEST = /\/api\/v1\/auth\/otp\/request$/;
 const POST_VERIFY = /\/api\/v1\/auth\/otp\/verify$/;
+const POST_PASSWORD_LOGIN = /\/api\/v1\/auth\/password\/login$/;
 const AUTH_ME = /\/api\/v1\/auth\/me$/;
 const POST_LOGOUT = /\/api\/v1\/auth\/logout$/;
 
@@ -59,6 +60,7 @@ async function mockAuth(page: Page) {
     return json(route, account);
   });
   await page.route(POST_LOGOUT, (route) => route.fulfill({ status: 204, body: '' }));
+  await mockNoStaffSession(page);
   return { requests };
 }
 
@@ -206,6 +208,37 @@ test('code sign-in: wrong code, then email code, profile save and sign out', asy
   await page.getByRole('button', { name: 'Sign out', exact: true }).click();
   await expect(page).toHaveURL(/\/$/);
   await expect(page.getByRole('link', { name: 'Log in' }).first()).toBeVisible();
+});
+
+test('password sign-in shows loading feedback until the workspace opens', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await mockAuth(page);
+  await page.route(POST_PASSWORD_LOGIN, (route) => json(route, session()));
+  // Hold the post-sign-in navigation open so the in-between state is observable.
+  let releaseNavigation!: () => void;
+  const navigation = new Promise<void>((resolve) => {
+    releaseNavigation = resolve;
+  });
+  await page.route(/\/account(\?.*)?$/, async (route) => {
+    await navigation;
+    await route.fallback();
+  });
+  await page.goto('/login');
+
+  await page.getByLabel('Email address').fill('ama@example.com');
+  await page.locator('#auth-password').fill('Secret123');
+  await page.getByRole('button', { name: 'Sign in with password' }).click();
+
+  await expect(page.getByRole('status')).toContainText('Signed in. Opening your workspace…');
+  await expect(page.getByRole('button', { name: 'Signing in…' })).toBeDisabled();
+  await expect(page.locator('#auth-contact')).toBeDisabled();
+  await expect(page.locator('form[aria-busy="true"]')).toHaveCount(1);
+  await expectNoOverflow(page);
+  await capture(page, 'login-signing-in-desktop', false, false);
+
+  releaseNavigation();
+  await expect(page).toHaveURL(/\/account$/);
+  await expect(page.getByRole('heading', { name: 'Hello, Ama.', level: 1 })).toBeVisible();
 });
 
 test('SMS code sign-in fits 360 px inside the standalone login shell', async ({ page }) => {

@@ -28,6 +28,9 @@ export function RegisterView() {
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [passwordFocused, setPasswordFocused] = useState(false);
+  // Stays true from a successful registration until the destination route unmounts
+  // this view, so the buyer sees feedback for the whole navigation.
+  const [redirecting, setRedirecting] = useState(false);
 
   const register = useMutation({
     mutationFn: () =>
@@ -40,10 +43,13 @@ export function RegisterView() {
       }),
     onSuccess: (session) => {
       queryClient.setQueryData(AUTH_QUERY_KEY, session.user);
+      setRedirecting(true);
       // Finish the task that asked for an account (e.g. checkout); otherwise onboard.
       router.push(next || '/onboarding');
     },
   });
+
+  const busy = register.isPending || redirecting;
 
   function submit(event: FormEvent) {
     event.preventDefault();
@@ -90,7 +96,7 @@ export function RegisterView() {
         </section>
         <div className="auth-flow">
           <section className="auth-card" aria-labelledby="register-title">
-          <form onSubmit={submit} className="stack-form">
+          <form onSubmit={submit} className="stack-form" aria-busy={busy}>
             <div>
               <span className="eyebrow">CREATE ACCOUNT</span>
               <h1 id="register-title">Create your buyer account</h1>
@@ -111,7 +117,7 @@ export function RegisterView() {
                   minLength={2}
                   maxLength={80}
                   required
-                  disabled={register.isPending}
+                  disabled={busy}
                 />
               </div>
               <div className="field-group">
@@ -128,7 +134,7 @@ export function RegisterView() {
                   minLength={2}
                   maxLength={80}
                   required
-                  disabled={register.isPending}
+                  disabled={busy}
                 />
               </div>
             </div>
@@ -147,7 +153,7 @@ export function RegisterView() {
               }}
               maxLength={254}
               required
-              disabled={register.isPending}
+              disabled={busy}
             />
             <label htmlFor="register-phone">Phone number</label>
             <input
@@ -165,7 +171,7 @@ export function RegisterView() {
               minLength={7}
               maxLength={24}
               required
-              disabled={register.isPending}
+              disabled={busy}
             />
             <label htmlFor="register-password">Password</label>
             <div className="password-input">
@@ -185,7 +191,7 @@ export function RegisterView() {
                 minLength={8}
                 maxLength={128}
                 required
-                disabled={register.isPending}
+                disabled={busy}
               />
               <button
                 type="button"
@@ -193,7 +199,7 @@ export function RegisterView() {
                 aria-label={showPassword ? 'Hide password' : 'Show password'}
                 aria-pressed={showPassword}
                 onClick={() => setShowPassword((visible) => !visible)}
-                disabled={register.isPending}
+                disabled={busy}
               >
                 {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
               </button>
@@ -210,8 +216,14 @@ export function RegisterView() {
                 )}
               </p>
             ) : null}
-            <button type="submit" className="button red auth-submit" disabled={register.isPending}>
-              {register.isPending ? 'Creating account…' : 'Create my account'}{' '}
+            {redirecting ? (
+              <p className="auth-progress" role="status">
+                <span className="loading-mark" aria-hidden="true" />
+                Account created. Opening your workspace…
+              </p>
+            ) : null}
+            <button type="submit" className="button red auth-submit" disabled={busy}>
+              {busy ? 'Creating account…' : 'Create my account'}{' '}
               <ArrowRight size={17} />
             </button>
             <p className="auth-terms">
